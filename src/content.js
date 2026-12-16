@@ -13,9 +13,12 @@
   let settings = { ...RULES.DEFAULT_SETTINGS };
   let seenMap = {};
   let observer = null;
+  let bodyWaitObserver = null;
   let scanScheduled = false;
   let mutationTimer = null;
   let lastUrl = window.location.href;
+  let feedSessionActive = false;
+  let pausedForModal = false;
 
   /**
    * Collects feed post containers inside Facebook's main landmark, supporting
@@ -32,6 +35,7 @@
   }
 
   const singlePostController = SINGLE_POST_VIEW.createSinglePostController({
+    getPosts: getFeedPosts,
     onMarkSeen(postId) {
       if (POST_ID.isSeenInMap(seenMap, postId)) return;
       seenMap = POST_ID.markSeenInMap(seenMap, postId);
@@ -80,11 +84,26 @@
   });
 
   /**
+   * Returns true when Facebook changed the URL (e.g. for a post/comments/photo
+   * modal) while keeping the Friends feed landmark mounted in the DOM underneath.
+   * Does not require `[role="dialog"]` to be mounted yet because Facebook updates
+   * `history.pushState` before React mounts the dialog portal.
+   * @returns {boolean}
+   */
+  function isModalOverlayOnFriendsFeed() {
+    if (!feedSessionActive) return false;
+    const feedsMain = document.querySelector('[role="main"][aria-label="Feeds"]');
+    if (!feedsMain || feedsMain.hidden) return false;
+    return true;
+  }
+
+  /**
    * Scans feed containers and syncs the single-post pager and seen-post filter.
    */
   function scanFeed() {
     scanScheduled = false;
     if (!settings[RULES.STORAGE_KEYS.ENABLED]) return;
+    if (pausedForModal) return;
     if (!FEED_URL.isFriendsFeedUrl(window.location.href)) return;
 
     const posts = getFeedPosts();
@@ -129,12 +148,16 @@
   }
 
   /**
-   * Stops watching DOM mutations.
+   * Stops watching DOM mutations (including any early documentElement watcher).
    */
   function stopObserver() {
     if (mutationTimer !== null) {
       window.clearTimeout(mutationTimer);
       mutationTimer = null;
+    }
+    if (bodyWaitObserver) {
+      bodyWaitObserver.disconnect();
+      bodyWaitObserver = null;
     }
     if (!observer) return;
     observer.disconnect();
@@ -143,14 +166,37 @@
 
   /**
    * Starts watching DOM mutations for newly loaded feed posts and SPA route changes.
+   * If `document.body` does not exist yet at `document_start`, watches
+   * `document.documentElement` so observation begins the instant `body` mounts
+   * without waiting for `DOMContentLoaded`.
    */
   function startObserver() {
-    if (observer || !document.body) return;
+    if (observer) return;
+
+    if (!document.body) {
+      if (bodyWaitObserver || !document.documentElement) return;
+      bodyWaitObserver = new MutationObserver(() => {
+        if (!document.body) return;
+        bodyWaitObserver.disconnect();
+        bodyWaitObserver = null;
+        startObserver();
+        scheduleScan();
+      });
+      bodyWaitObserver.observe(document.documentElement, { childList: true });
+      return;
+    }
 
     observer = new MutationObserver((records) => {
       if (window.location.href !== lastUrl) {
         lastUrl = window.location.href;
         applyState();
+        return;
+      }
+
+      if (pausedForModal) {
+        if (!isModalOverlayOnFriendsFeed()) {
+          applyState();
+        }
         return;
       }
 
@@ -172,6 +218,8 @@
     const redirectToFriends = settings[RULES.STORAGE_KEYS.REDIRECT_TO_FRIENDS];
 
     if (!enabled) {
+      feedSessionActive = false;
+      pausedForModal = false;
       stopObserver();
       singlePostController.destroy();
       return;
@@ -183,11 +231,21 @@
     }
 
     if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
+      feedSessionActive = true;
+      pausedForModal = false;
       startObserver();
       scheduleScan();
       return;
     }
 
+    if (isModalOverlayOnFriendsFeed()) {
+      pausedForModal = true;
+      startObserver();
+      return;
+    }
+
+    feedSessionActive = false;
+    pausedForModal = false;
     stopObserver();
     singlePostController.destroy();
   }

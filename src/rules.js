@@ -37,7 +37,7 @@ const DEFAULT_SETTINGS = {
   [STORAGE_KEYS.HIDE_FEEDS_SIDEBAR]: true,
 };
 
-const MAX_SEEN_POSTS = 2000;
+const MAX_SEEN_POSTS = 10000;
 
 const PAGER_HIDDEN_ATTR = 'data-fbfo-pager-hidden';
 const SEEN_HIDDEN_ATTR = 'data-fbfo-seen-hidden';

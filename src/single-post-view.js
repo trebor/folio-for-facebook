@@ -137,6 +137,7 @@ function findNearestEligibleIndex(items, preferredIndex) {
  */
 function createSinglePostController(callbacks) {
   let activePostEl = null;
+  let lastActivePostId = null;
   let sessionViewedSet = new WeakSet();
   let sessionViewedIds = new Set();
   let stuckVirtualizedSet = new WeakSet();
@@ -254,7 +255,14 @@ function createSinglePostController(callbacks) {
     });
   }
 
+  function refreshPostsFromDom() {
+    if (typeof callbacks.getPosts === 'function') {
+      currentPosts = callbacks.getPosts();
+    }
+  }
+
   function loadMoreFromEndCard() {
+    refreshPostsFromDom();
     const entries = buildEntries(currentPosts);
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
     const nextIdx =
@@ -290,6 +298,7 @@ function createSinglePostController(callbacks) {
 
   function goNext() {
     if (!currentState.singlePostMode) return;
+    refreshPostsFromDom();
 
     const entries = buildEntries(currentPosts);
     if (entries.length === 0) return;
@@ -476,6 +485,13 @@ function createSinglePostController(callbacks) {
     document.documentElement.classList.add(SINGLE_POST_BODY_CLASS);
 
     let activeIdx = entries.findIndex((e) => e.el === activePostEl);
+    if (activeIdx === -1 && lastActivePostId) {
+      const byId = entries.findIndex((e) => e.postId === lastActivePostId);
+      if (byId !== -1) {
+        activeIdx = byId;
+        activePostEl = entries[byId].el;
+      }
+    }
 
     if (pendingAdvance && activeIdx !== -1) {
       const nextAfterPending = findNextEligibleIndex(entries, activeIdx);
@@ -516,13 +532,12 @@ function createSinglePostController(callbacks) {
       activePostEl = activeIdx !== -1 ? entries[activeIdx].el : null;
     }
 
-    if (
-      activeIdx !== -1 &&
-      entries[activeIdx].postId &&
-      !entries[activeIdx].seen
-    ) {
-      sessionViewedSet.add(entries[activeIdx].el);
-      sessionViewedIds.add(entries[activeIdx].postId);
+    if (activeIdx !== -1 && entries[activeIdx].postId) {
+      lastActivePostId = entries[activeIdx].postId;
+      if (!entries[activeIdx].seen) {
+        sessionViewedSet.add(entries[activeIdx].el);
+        sessionViewedIds.add(entries[activeIdx].postId);
+      }
     }
 
     for (let i = 0; i < entries.length; i += 1) {
@@ -634,6 +649,7 @@ function createSinglePostController(callbacks) {
     SPV_LAYOUT.syncWideLayout(null);
 
     activePostEl = null;
+    lastActivePostId = null;
     sessionViewedSet = new WeakSet();
     sessionViewedIds.clear();
     stuckVirtualizedSet = new WeakSet();
