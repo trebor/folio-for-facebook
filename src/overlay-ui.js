@@ -249,6 +249,10 @@ function createOverlayUi(handlers) {
         setTextIfChanged(counterCurEl, '...');
         setTextIfChanged(counterTotEl, String(vm.totalEligible));
         setAttrIfChanged(counterEl, 'title', 'Loading more posts...');
+      } else if (vm.atEndCard) {
+        setTextIfChanged(counterCurEl, '\u2713');
+        setTextIfChanged(counterTotEl, String(vm.totalEligible));
+        setAttrIfChanged(counterEl, 'title', 'All caught up');
       } else if (vm.activePos !== -1) {
         const cur = String(vm.activePos + 1);
         const tot = String(vm.totalEligible);
@@ -271,7 +275,7 @@ function createOverlayUi(handlers) {
       setAttrIfChanged(
         seenBadgeEl,
         'title',
-        vm.activeIsSeen ? 'Already seen' : 'Unseen',
+        vm.atEndCard ? 'All caught up' : vm.activeIsSeen ? 'Already seen' : 'Unseen',
       );
     }
   }
@@ -323,10 +327,10 @@ function createOverlayUi(handlers) {
     setTextIfChanged(subtitleEl, options.subtitle || '');
     if (loadMoreBtn) {
       loadMoreBtn.disabled = Boolean(options.loading);
-      setTextIfChanged(
-        loadMoreBtn,
-        options.loading ? 'Loading more posts...' : 'Load more posts',
-      );
+      let btnText = 'Load more posts';
+      if (options.loading) btnText = 'Loading more posts...';
+      else if (options.hasMoreReady) btnText = 'Continue reading';
+      setTextIfChanged(loadMoreBtn, btnText);
     }
     if (showSeenBtn) {
       showSeenBtn.hidden = !options.canShowSeen;

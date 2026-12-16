@@ -52,9 +52,10 @@ const WIDE_SLOT_ATTR = 'data-fbfo-slot';
 const VIRTUALIZED_SELECTOR = '[data-virtualized="true"]';
 const LOADING_STATE_SELECTOR = '[data-visualcompletion="loading-state"]';
 
-/** Selectors that match individual feed post containers. */
+/** Selectors that match individual feed post containers across Facebook A/B variants. */
 const POST_CONTAINER_SELECTORS = [
   '[data-focus="feed_story"]',
+  '[aria-posinset]',
   '[role="feed"] > div',
   '[data-pagelet^="FeedUnit"]',
 ];

@@ -210,3 +210,69 @@ test('resolveHotkeyAction maps conflict-free keys and respects singlePostMode an
   assert.equal(resolveHotkeyAction({ key: 'f', metaKey: true }, true), null);
   assert.equal(resolveHotkeyAction({ key: 'h', ctrlKey: true }, true), null);
 });
+
+test('discoverFeedPosts finds post rows via like_button LCA when Facebook omits data-focus and role=article', () => {
+  const { discoverFeedPosts } = require('../src/card-layout');
+
+  function domNode(tag, attrs = {}, children = []) {
+    const el = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      attrs,
+      children,
+      parentElement: null,
+      parentNode: null,
+      getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(attrs, name)
+          ? attrs[name]
+          : null;
+      },
+      querySelectorAll(selector) {
+        const matches = [];
+        const m = selector.match(/^\[([^=^]+)(\^?)=["']([^"']+)["']\]$/);
+        function walk(cur) {
+          for (const child of cur.children || []) {
+            if (m) {
+              const val = child.getAttribute(m[1]);
+              if (val !== null && (m[2] === '^' ? val.startsWith(m[3]) : val === m[3])) {
+                matches.push(child);
+              }
+            }
+            walk(child);
+          }
+        }
+        walk(el);
+        return matches;
+      },
+      querySelector(selector) {
+        return el.querySelectorAll(selector)[0] || null;
+      },
+    };
+    for (const child of children) {
+      child.parentElement = el;
+      child.parentNode = el;
+    }
+    return el;
+  }
+
+  const row1 = domNode('div', {}, [
+    domNode('div', {}, [domNode('div', { 'data-ad-rendering-role': 'like_button' })]),
+  ]);
+  const row2 = domNode('div', {}, [
+    domNode('div', {}, [domNode('div', { 'data-ad-rendering-role': 'like_button' })]),
+  ]);
+  const row3 = domNode('div', {}, [
+    domNode('div', { 'data-virtualized': 'true' }),
+  ]);
+  const sentinel = domNode('div', {}, [
+    domNode('div', { 'data-visualcompletion': 'loading-state' }),
+  ]);
+  const feedList = domNode('div', {}, [row1, row2, row3, sentinel]);
+  const root = domNode('div', { role: 'main' }, [feedList]);
+
+  const discovered = discoverFeedPosts(root, [
+    '[data-focus="feed_story"]',
+    '[aria-posinset]',
+  ]);
+  assert.deepEqual(discovered, [row1, row2, row3]);
+});

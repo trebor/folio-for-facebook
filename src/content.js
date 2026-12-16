@@ -1,7 +1,8 @@
 'use strict';
 
 (() => {
-  const { RULES, FEED_URL, POST_ID, SINGLE_POST_VIEW } = globalThis.FBFO;
+  const { RULES, FEED_URL, POST_ID, CARD_LAYOUT, SINGLE_POST_VIEW } =
+    globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
   const MESSAGE_CLOSE_TAB = 'CLOSE_ACTIVE_TAB';
@@ -17,19 +18,17 @@
   let lastUrl = window.location.href;
 
   /**
-   * Collects feed post containers inside Facebook's Feeds main landmark.
+   * Collects feed post containers inside Facebook's main landmark, supporting
+   * multiple Facebook A/B markup variants and structural LCA discovery.
    * @returns {Element[]}
    */
   function getFeedPosts() {
     const root =
-      document.querySelector('[role="main"][aria-label="Feeds"]') || document;
-    for (let i = 0; i < RULES.POST_CONTAINER_SELECTORS.length; i += 1) {
-      const matched = root.querySelectorAll(RULES.POST_CONTAINER_SELECTORS[i]);
-      if (matched.length > 0) {
-        return Array.from(matched);
-      }
-    }
-    return [];
+      document.querySelector('[role="main"][aria-label="Feeds"]') ||
+      document.querySelector('[role="main"]') ||
+      document;
+
+    return CARD_LAYOUT.discoverFeedPosts(root, RULES.POST_CONTAINER_SELECTORS);
   }
 
   const singlePostController = SINGLE_POST_VIEW.createSinglePostController({

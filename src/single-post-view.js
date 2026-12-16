@@ -23,7 +23,7 @@ const SPV_UI =
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const SINGLE_POST_BODY_CLASS = 'fbfo-single-post-mode';
 const HYDRATION_TIMEOUT_MS = 700;
-const LOAD_MORE_TIMEOUT_MS = 6000;
+const LOAD_MORE_TIMEOUT_MS = 10000;
 
 /**
  * Maps a KeyboardEvent key/code to a Folio action name, or null if unhandled.
@@ -255,6 +255,24 @@ function createSinglePostController(callbacks) {
   }
 
   function loadMoreFromEndCard() {
+    const entries = buildEntries(currentPosts);
+    const currentIdx = entries.findIndex((e) => e.el === activePostEl);
+    const nextIdx =
+      currentIdx !== -1
+        ? findNextEligibleIndex(entries, currentIdx)
+        : findNearestEligibleIndex(entries, 0);
+
+    if (nextIdx !== -1) {
+      activePostEl = entries[nextIdx].el;
+      atEndCard = false;
+      pendingAdvance = false;
+      loadMoreTimedOut = false;
+      clearLoadMoreTimer();
+      render(currentPosts);
+      scrollToActivePost();
+      return;
+    }
+
     clearLoadMoreTimer();
     pendingAdvance = true;
     loadMoreTimedOut = false;
@@ -272,12 +290,25 @@ function createSinglePostController(callbacks) {
 
   function goNext() {
     if (!currentState.singlePostMode) return;
-    if (atEndCard) return;
 
     const entries = buildEntries(currentPosts);
     if (entries.length === 0) return;
 
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
+    if (atEndCard) {
+      const nextIdx = findNextEligibleIndex(entries, currentIdx);
+      if (nextIdx !== -1) {
+        activePostEl = entries[nextIdx].el;
+        atEndCard = false;
+        pendingAdvance = false;
+        loadMoreTimedOut = false;
+        clearLoadMoreTimer();
+        render(currentPosts);
+        scrollToActivePost();
+      }
+      return;
+    }
+
     markActivePostSeen();
     lastDirection = 1;
 
@@ -389,13 +420,13 @@ function createSinglePostController(callbacks) {
 
   function ensureKeyListener() {
     if (keyListenerAttached) return;
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     keyListenerAttached = true;
   }
 
   function removeKeyListener() {
     if (!keyListenerAttached) return;
-    window.removeEventListener('keydown', handleKeyDown);
+    window.removeEventListener('keydown', handleKeyDown, true);
     keyListenerAttached = false;
   }
 
@@ -515,6 +546,7 @@ function createSinglePostController(callbacks) {
     const activeEntry = activeIdx !== -1 ? entries[activeIdx] : null;
     const activePostId = activeEntry ? activeEntry.postId : null;
     const isKeptUnseen = Boolean(activePostId && keptUnseenIds.has(activePostId));
+    const showEndCard = atEndCard || (activeIdx === -1 && entries.length > 0);
 
     overlayUi.syncBar({
       singlePostMode: true,
@@ -522,23 +554,27 @@ function createSinglePostController(callbacks) {
       hideFeedsSidebar: currentState.hideFeedsSidebar,
       seenCount,
       pendingAdvance,
+      atEndCard: showEndCard,
       activePos: activeEligiblePos,
       totalEligible: eligibleEntries.length,
-      activeIsSeen: Boolean(activeEntry && activeEntry.seen),
-      activeHasId: Boolean(activePostId),
-      isKeptUnseen,
+      activeIsSeen: showEndCard ? false : Boolean(activeEntry && activeEntry.seen),
+      activeHasId: showEndCard ? false : Boolean(activePostId),
+      isKeptUnseen: showEndCard ? false : isKeptUnseen,
     });
 
     SPV_LAYOUT.syncLoadingPlaceholders(!pendingAdvance, true, posts);
-    SPV_LAYOUT.syncWideLayout(atEndCard ? null : activePostEl);
-    watchHydration(atEndCard ? null : activePostEl);
+    SPV_LAYOUT.syncWideLayout(showEndCard ? null : activePostEl);
+    watchHydration(showEndCard ? null : activePostEl);
 
-    const showEndCard = atEndCard || (activeIdx === -1 && entries.length > 0);
     if (showEndCard) {
+      const hasMoreReady =
+        activeIdx !== -1 && findNextEligibleIndex(entries, activeIdx) !== -1;
       const checkedCount = sessionViewedIds.size;
       const noun = checkedCount === 1 ? 'post' : 'posts';
       let subtitle;
-      if (loadMoreTimedOut) {
+      if (hasMoreReady) {
+        subtitle = 'More posts are ready if you want to keep reading.';
+      } else if (loadMoreTimedOut) {
         subtitle = 'No newer posts loaded — you really are caught up.';
       } else if (checkedCount > 0) {
         subtitle = `You checked ${checkedCount} ${noun} this visit. Good time to step away.`;
@@ -548,6 +584,7 @@ function createSinglePostController(callbacks) {
       overlayUi.syncEndCard(true, {
         subtitle,
         loading: pendingAdvance,
+        hasMoreReady,
         canShowSeen: currentState.hideSeenPosts && activeIdx === -1,
         hint: activeIdx !== -1 ? 'Press \u2190 to return to the last post.' : '',
       });

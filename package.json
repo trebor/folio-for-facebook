@@ -1,6 +1,6 @@
 {
   "name": "folio-for-facebook",
-  "version": "0.9.1",
+  "version": "0.9.5",
   "private": true,
   "description": "A calmer, one-post-at-a-time Friends feed reader for Facebook.",
   "scripts": {

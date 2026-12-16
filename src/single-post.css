@@ -7,15 +7,16 @@
   display: none !important;
 }
 
-.fbfo-single-post-mode [role="main"][aria-label="Feeds"] [data-focus="feed_story"]:not([data-fbfo-active-post="true"]) {
+.fbfo-single-post-mode [role="main"] [data-focus="feed_story"]:not([data-fbfo-active-post="true"]),
+.fbfo-single-post-mode [role="main"] [aria-posinset]:not([data-fbfo-active-post="true"]) {
   display: none !important;
 }
 
-.fbfo-single-post-mode:not(.fbfo-loading-more) [role="main"][aria-label="Feeds"] [role="article"]:has(> [data-visualcompletion="loading-state"]) {
+.fbfo-single-post-mode:not(.fbfo-loading-more) [role="main"] [role="article"]:has(> [data-visualcompletion="loading-state"]) {
   display: none !important;
 }
 
-.fbfo-single-post-mode.fbfo-loading-more [role="main"][aria-label="Feeds"] [role="article"]:has(> [data-visualcompletion="loading-state"]) {
+.fbfo-single-post-mode.fbfo-loading-more [role="main"] [role="article"]:has(> [data-visualcompletion="loading-state"]) {
   opacity: 0 !important;
   height: 1px !important;
   min-height: 1px !important;

@@ -9,6 +9,110 @@ const FEEDS_MAIN_SELECTOR = '[role="main"][aria-label="Feeds"]';
 const LOADING_MORE_BODY_CLASS = 'fbfo-loading-more';
 const SIDEBAR_OPEN_BODY_CLASS = 'fbfo-sidebar-open';
 
+const POST_MARKER_SELECTORS = [
+  '[data-ad-rendering-role="like_button"]',
+  '[data-ad-rendering-role="comment_button"]',
+  '[aria-label^="React with Like"]',
+];
+
+/**
+ * Computes the lowest common ancestor of two DOM elements inside `root`.
+ * @param {Element} a
+ * @param {Element} b
+ * @param {Element | Document} root
+ * @returns {Element | null}
+ */
+function findLowestCommonAncestor(a, b, root) {
+  const ancestorsA = new Set();
+  let cur = a;
+  while (cur && cur !== root) {
+    ancestorsA.add(cur);
+    cur = cur.parentElement || cur.parentNode;
+  }
+  cur = b;
+  while (cur && cur !== root) {
+    if (ancestorsA.has(cur)) return cur;
+    cur = cur.parentElement || cur.parentNode;
+  }
+  return null;
+}
+
+/**
+ * Discovers feed post row elements inside `root`.
+ * Tries explicit container selectors first, then falls back to structural
+ * discovery via the lowest common ancestor of post action markers
+ * (e.g. `like_button`), which works across all Facebook A/B markup variants.
+ * @param {Element | Document} root
+ * @param {string[]} selectors
+ * @returns {Element[]}
+ */
+function discoverFeedPosts(root, selectors) {
+  if (!root || typeof root.querySelectorAll !== 'function') return [];
+
+  for (let i = 0; i < selectors.length; i += 1) {
+    const matched = root.querySelectorAll(selectors[i]);
+    if (matched.length > 0) {
+      return Array.from(matched);
+    }
+  }
+
+  let markers = [];
+  let matchedMarkerSelector = '';
+  for (let i = 0; i < POST_MARKER_SELECTORS.length; i += 1) {
+    const found = root.querySelectorAll(POST_MARKER_SELECTORS[i]);
+    if (found.length > 0) {
+      markers = Array.from(found);
+      matchedMarkerSelector = POST_MARKER_SELECTORS[i];
+      break;
+    }
+  }
+
+  if (markers.length >= 2) {
+    const feedList = findLowestCommonAncestor(markers[0], markers[1], root);
+    if (feedList && feedList.children) {
+      return Array.from(feedList.children).filter((row) => {
+        if (typeof row.querySelector !== 'function') return false;
+        if (row.querySelector(matchedMarkerSelector)) return true;
+        if (row.querySelector(LAYOUT_RULES.VIRTUALIZED_SELECTOR)) return true;
+        return false;
+      });
+    }
+  }
+
+  if (markers.length === 1) {
+    let cur = markers[0];
+    while (cur && cur.parentElement && cur.parentElement !== root) {
+      const parent = cur.parentElement;
+      if (
+        typeof parent.querySelector === 'function' &&
+        (parent.querySelector(LAYOUT_RULES.VIRTUALIZED_SELECTOR) ||
+          parent.querySelector(LAYOUT_RULES.LOADING_STATE_SELECTOR))
+      ) {
+        return [cur];
+      }
+      cur = parent;
+    }
+  }
+
+  const articles = Array.from(root.querySelectorAll('[role="article"]'));
+  return articles.filter((el) => {
+    if (el.parentElement && el.parentElement.closest('[role="article"]')) {
+      return false;
+    }
+    if (el.querySelector(`:scope > ${LAYOUT_RULES.LOADING_STATE_SELECTOR}`)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function findFeedsRoot() {
+  return (
+    document.querySelector(FEEDS_MAIN_SELECTOR) ||
+    document.querySelector('[role="main"]')
+  );
+}
+
 function setAttrIfChanged(el, name, value) {
   if (el && el.getAttribute(name) !== value) {
     el.setAttribute(name, value);
@@ -159,7 +263,7 @@ function findFeedMountPoint(firstPost, allPosts) {
  * @returns {Element | null}
  */
 function findFeedsSidebar() {
-  const feedsMain = document.querySelector(FEEDS_MAIN_SELECTOR);
+  const feedsMain = findFeedsRoot();
   if (
     feedsMain &&
     feedsMain.previousElementSibling &&
@@ -226,11 +330,12 @@ function syncLoadingPlaceholders(hide, singlePostMode, posts) {
     return;
   }
 
-  const feedsRoot = document.querySelector(FEEDS_MAIN_SELECTOR);
+  const feedsRoot = findFeedsRoot();
   if (feedsRoot) {
     const nodes = feedsRoot.querySelectorAll(LAYOUT_RULES.LOADING_STATE_SELECTOR);
     for (let i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].closest('[data-focus="feed_story"]')) continue;
+      if (posts && posts.some((post) => post.contains(nodes[i]))) continue;
+      if (nodes[i].closest('[data-focus="feed_story"], [aria-posinset]')) continue;
       const target = nodes[i].closest('[role="article"]') || nodes[i];
       setAttrIfChanged(target, LAYOUT_RULES.LOADING_HIDDEN_ATTR, 'true');
     }
@@ -278,7 +383,7 @@ function syncWideLayout(postEl) {
     return;
   }
 
-  const feedsRoot = document.querySelector(FEEDS_MAIN_SELECTOR);
+  const feedsRoot = findFeedsRoot();
   const wantedAncestors = new Set();
   let ancestor = postEl.parentElement;
   while (ancestor && ancestor !== document.body && ancestor !== feedsRoot) {
@@ -325,6 +430,7 @@ const CARD_LAYOUT = {
   SIDEBAR_OPEN_BODY_CLASS,
   setAttrIfChanged,
   removeAttrIfPresent,
+  discoverFeedPosts,
   findCardSections,
   findBodySplit,
   findFeedMountPoint,
