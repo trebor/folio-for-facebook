@@ -151,7 +151,7 @@ function createSinglePostController(callbacks) {
   let keyListenerAttached = false;
   let currentState = {
     singlePostMode: true,
-    hideSeenPosts: false,
+    hideSeenPosts: true,
     hideFeedsSidebar: true,
     seenMap: {},
   };
