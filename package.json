@@ -1,0 +1,10 @@
+{
+  "name": "folio-for-facebook",
+  "version": "0.9.1",
+  "private": true,
+  "description": "A calmer, one-post-at-a-time Friends feed reader for Facebook.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "zip": "bash scripts/build-zip.sh"
+  }
+}

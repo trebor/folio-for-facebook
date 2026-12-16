@@ -1,0 +1,8 @@
+# Local test captures & build artifacts
+sample-Facebook.html
+sample-Facebook_files/
+dist/
+
+# OS & Node
+.DS_Store
+node_modules/

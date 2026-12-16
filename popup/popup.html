@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Folio for Facebook</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="header">
+        <div class="brand">
+          <img class="brand-icon" src="../icons/icon48.png" alt="" width="28" height="28" />
+          <div class="brand-text">
+            <div class="title-row">
+              <h1 class="title">Folio</h1>
+              <span id="version-badge" class="version"></span>
+            </div>
+            <p id="status-text" class="status">Checking tab...</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="toggle-help-btn" class="help-btn" type="button" title="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+          <label class="switch" title="Enable Folio on Friends feed">
+            <input id="toggle-enabled" type="checkbox" aria-label="Enable Folio on Friends feed" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </header>
+
+      <section id="help-panel" class="help-panel" hidden>
+        <p class="help-intro">
+          A calmer, one-post-at-a-time Friends feed reader for Facebook.
+        </p>
+        <ul class="help-list">
+          <li><strong>One page at a time:</strong> Redirects Home to Friends and replaces endless scroll with single-post pages.</li>
+          <li><strong>Local seen tracking:</strong> Skips posts seen in earlier visits while keeping this visit navigable with Back/Forward.</li>
+          <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can step away cleanly.</li>
+        </ul>
+        <div class="help-keys">
+          <span><kbd>→</kbd>/<kbd>Space</kbd> Next</span>
+          <span><kbd>←</kbd> Prev</span>
+          <span><kbd>U</kbd> Keep unseen</span>
+          <span><kbd>H</kbd> Hide seen</span>
+          <span><kbd>B</kbd> Sidebar</span>
+          <span><kbd>F</kbd> Folio/Feed</span>
+        </div>
+      </section>
+
+      <section id="controls-card" class="controls">
+        <label class="toggle-row" for="toggle-redirect">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Redirect Home to Friends</span>
+            </span>
+          </span>
+          <span class="switch switch-sm">
+            <input id="toggle-redirect" type="checkbox" />
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="toggle-single-post">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Single-post view</span>
+              <span class="toggle-hint">← / → / Space · F to toggle</span>
+            </span>
+          </span>
+          <span class="switch switch-sm">
+            <input id="toggle-single-post" type="checkbox" />
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="toggle-hide-seen">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Hide seen posts</span>
+              <span class="toggle-hint">H to toggle · U to keep unseen</span>
+            </span>
+          </span>
+          <span class="switch switch-sm">
+            <input id="toggle-hide-seen" type="checkbox" />
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row" for="toggle-hide-sidebar">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Collapse Feeds sidebar</span>
+              <span class="toggle-hint">B to toggle</span>
+            </span>
+          </span>
+          <span class="switch switch-sm">
+            <input id="toggle-hide-sidebar" type="checkbox" />
+            <span class="switch-track"></span>
+          </span>
+        </label>
+      </section>
+
+      <footer class="actions">
+        <button id="open-friends-btn" class="action-btn" type="button">
+          Open Friends feed
+        </button>
+
+        <button id="reset-seen-btn" class="secondary-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          <span id="reset-seen-label">Reset seen posts</span>
+        </button>
+      </footer>
+    </main>
+
+    <script src="../src/rules.js"></script>
+    <script src="../src/feed-url.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
