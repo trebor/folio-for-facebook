@@ -120,7 +120,7 @@
       }
       chrome.storage.sync.set(
         { [RULES.STORAGE_KEYS.FEED_FILTER]: nextFeed },
-        refreshStatus,
+        () => window.close(),
       );
     });
   }
