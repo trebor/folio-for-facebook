@@ -19,8 +19,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 16.8A8.3 8.3 0 0 1 12 18c-5.3 0-8.5-6-8.5-6a14.8 14.8 0 0 1 3.7-4.3"/><path d="M10.4 6.2A7.5 7.5 0 0 1 12 6c5.3 0 8.5 6 8.5 6a14.8 14.8 0 0 1-1.9 2.6"/><line x1="4" y1="4" x2="20" y2="20"/></svg>',
   reset:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4.5 5.5 4.5 10 9 10"/><path d="M6.1 14.5a6.5 6.5 0 1 0 1.4-6.9L4.5 10"/></svg>',
-  power:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.9 7.1a7 7 0 1 1-9.8 0"/><line x1="12" y1="4" x2="12" y2="11.5"/></svg>',
+  home:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7"/><path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5"/><path d="M9.5 20.5v-5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v5.5"/></svg>',
   help:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.7 9.6a2.3 2.3 0 0 1 4.5.8c0 1.5-2.2 2.2-2.2 2.2"/><line x1="12" y1="15.8" x2="12.01" y2="15.8"/></svg>',
 };
@@ -135,7 +135,7 @@ function createOverlayUi(handlers) {
         '</div>',
         '<div class="fbfo-bar-section fbfo-bar-section-last">',
         `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-help" data-fbfo-tooltip="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts">${ICONS.help}</button>`,
-        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" data-fbfo-tooltip="Exit Folio and return to Facebook Home. Shortcut: F" aria-label="Exit Folio and return to Facebook Home. Shortcut: F">${ICONS.power}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" data-fbfo-tooltip="Exit Folio and return to Facebook Home. Shortcut: F" aria-label="Exit Folio and return to Facebook Home. Shortcut: F">${ICONS.home}</button>`,
         '</div>',
       ].join('');
 

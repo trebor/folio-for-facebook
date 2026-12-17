@@ -35,7 +35,7 @@ A compact vertical pill in the top-right corner keeps reading controls within re
 - **Eye icon:** Toggle hiding seen posts on or off. Shortcut: `H`.
 - **Clear icon:** Wipe all locally stored seen history. Click twice to confirm. Cannot be undone.
 - **Question icon:** Open the in-page Help and shortcuts modal.
-- **Power icon:** Exit Folio, return to regular Facebook Home, and collapse the pill to a single owl button so you can jump back into Folio from any Facebook page. Shortcut: `F`.
+- **Home icon:** Exit Folio, return to regular Facebook Home, and collapse the pill to a single owl button so you can jump back into Folio from any Facebook page. Shortcut: `F`.
 
 Navigation shortcuts:
 
