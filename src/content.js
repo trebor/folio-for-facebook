@@ -5,6 +5,7 @@
     globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
+  const MESSAGE_RESUME_FOLIO = 'RESUME_FOLIO';
   const MESSAGE_CLOSE_TAB = 'CLOSE_ACTIVE_TAB';
   const TAB_PAUSED_KEY = 'fbfo_tab_paused';
   const MUTATION_SCAN_DELAY_MS = 150;
@@ -57,11 +58,17 @@
 
   const launcher = OVERLAY_UI.createFolioLauncher(() => {
     setTabPaused(false);
+    const updates = {};
+    if (!settings[RULES.STORAGE_KEYS.ENABLED]) {
+      settings[RULES.STORAGE_KEYS.ENABLED] = true;
+      updates[RULES.STORAGE_KEYS.ENABLED] = true;
+    }
     if (!settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE]) {
       settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
-      chrome.storage.sync.set({
-        [RULES.STORAGE_KEYS.SINGLE_POST_MODE]: true,
-      });
+      updates[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
+    }
+    if (Object.keys(updates).length > 0) {
+      chrome.storage.sync.set(updates);
     }
     if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
       applyState();
@@ -72,16 +79,19 @@
 
   const singlePostController = SINGLE_POST_VIEW.createSinglePostController({
     getPosts: getFeedPosts,
-    onMarkSeen(postId) {
-      if (POST_ID.isSeenInMap(seenMap, postId)) return;
-      seenMap = POST_ID.markSeenInMap(seenMap, postId);
+    onMarkSeen(postIds) {
+      const list = Array.isArray(postIds) ? postIds : postIds ? [postIds] : [];
+      if (list.length === 0) return;
+      if (list.every((id) => POST_ID.isSeenInMap(seenMap, id))) return;
+      seenMap = POST_ID.markManySeenInMap(seenMap, list);
       chrome.storage.local.set({
         [RULES.LOCAL_STORAGE_KEYS.SEEN_POSTS]: seenMap,
       });
     },
-    onUnmarkSeen(postId) {
-      if (!POST_ID.isSeenInMap(seenMap, postId)) return;
-      seenMap = POST_ID.unmarkSeenInMap(seenMap, postId);
+    onUnmarkSeen(postIds) {
+      const list = Array.isArray(postIds) ? postIds : postIds ? [postIds] : [];
+      if (!POST_ID.isAnySeenInMap(seenMap, list)) return;
+      seenMap = POST_ID.unmarkManySeenInMap(seenMap, list);
       chrome.storage.local.set({
         [RULES.LOCAL_STORAGE_KEYS.SEEN_POSTS]: seenMap,
       });
@@ -265,20 +275,13 @@
    * - Normal Facebook (single 48px owl launcher) when paused or on other pages
    */
   function applyState() {
+    if (!syncLoaded || !localLoaded) return;
+
     const enabled = settings[RULES.STORAGE_KEYS.ENABLED];
     const redirectToFriends = settings[RULES.STORAGE_KEYS.REDIRECT_TO_FRIENDS];
     const singlePostMode = settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE];
 
-    if (!enabled) {
-      feedSessionActive = false;
-      pausedForModal = false;
-      stopObserver();
-      singlePostController.destroy();
-      launcher.hide();
-      return;
-    }
-
-    if (isTabPaused() || !singlePostMode) {
+    if (!enabled || isTabPaused() || !singlePostMode) {
       feedSessionActive = false;
       pausedForModal = false;
       stopObserver();
@@ -376,7 +379,10 @@
           settings[key] = changes[key].newValue;
         }
       }
-      if (changes[RULES.STORAGE_KEYS.SINGLE_POST_MODE]?.newValue === true) {
+      if (
+        changes[RULES.STORAGE_KEYS.ENABLED]?.newValue === true ||
+        changes[RULES.STORAGE_KEYS.SINGLE_POST_MODE]?.newValue === true
+      ) {
         setTabPaused(false);
       }
       applyState();
@@ -393,7 +399,16 @@
   });
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (!message || message.type !== MESSAGE_GET_STATUS) return false;
+    if (!message) return false;
+    if (message.type === MESSAGE_RESUME_FOLIO) {
+      setTabPaused(false);
+      settings[RULES.STORAGE_KEYS.ENABLED] = true;
+      settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
+      applyState();
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message.type !== MESSAGE_GET_STATUS) return false;
 
     sendResponse({
       isFriendsFeed: FEED_URL.isFriendsFeedUrl(window.location.href),

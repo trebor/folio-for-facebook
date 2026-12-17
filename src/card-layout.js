@@ -106,6 +106,35 @@ function discoverFeedPosts(root, selectors) {
   });
 }
 
+const SHORT_TEXT_MAX_CHARS = 140;
+const MEDIUM_TEXT_MAX_CHARS = 400;
+
+/**
+ * Classifies a text-only post body into a restrained editorial typography tier
+ * ('short', 'medium', or 'long'), or returns null if the body has media/links.
+ * @param {Element | null | undefined} bodyEl
+ * @returns {'short' | 'medium' | 'long' | null}
+ */
+function classifyTextScale(bodyEl) {
+  if (!bodyEl || typeof bodyEl.querySelector !== 'function') return null;
+
+  const msgEl = bodyEl.querySelector('[data-ad-rendering-role="story_message"]');
+  if (!msgEl) return null;
+
+  const hasMediaOrCard = Boolean(
+    bodyEl.querySelector(
+      'img, video, iframe, [data-ad-rendering-role="image"], [data-ad-rendering-role="title"]',
+    ),
+  );
+  if (hasMediaOrCard) return null;
+
+  const len = String(msgEl.textContent || '').trim().length;
+  if (len === 0) return null;
+  if (len <= SHORT_TEXT_MAX_CHARS) return 'short';
+  if (len <= MEDIUM_TEXT_MAX_CHARS) return 'medium';
+  return 'long';
+}
+
 function findFeedsRoot() {
   return (
     document.querySelector(FEEDS_MAIN_SELECTOR) ||
@@ -373,6 +402,7 @@ function syncWideLayout(postEl) {
       LAYOUT_RULES.WIDE_ANCESTOR_ATTR,
       LAYOUT_RULES.WIDE_CARD_ATTR,
       LAYOUT_RULES.WIDE_SLOT_ATTR,
+      LAYOUT_RULES.TEXT_SCALE_ATTR,
     ];
     for (let i = 0; i < attrs.length; i += 1) {
       const tagged = document.querySelectorAll(`[${attrs[i]}]`);
@@ -411,6 +441,7 @@ function syncWideLayout(postEl) {
 
   const split = findBodySplit(sections.bodyEl);
   if (split) {
+    removeAttrIfPresent(sections.bodyEl, LAYOUT_RULES.TEXT_SCALE_ATTR);
     for (let i = 0; i < split.unwrapEls.length; i += 1) {
       setAttrIfChanged(
         split.unwrapEls[i],
@@ -422,6 +453,12 @@ function syncWideLayout(postEl) {
     setAttrIfChanged(split.mediaEl, LAYOUT_RULES.WIDE_SLOT_ATTR, 'media');
   } else {
     setAttrIfChanged(sections.bodyEl, LAYOUT_RULES.WIDE_SLOT_ATTR, 'body');
+    const textScale = classifyTextScale(sections.bodyEl);
+    if (textScale) {
+      setAttrIfChanged(sections.bodyEl, LAYOUT_RULES.TEXT_SCALE_ATTR, textScale);
+    } else {
+      removeAttrIfPresent(sections.bodyEl, LAYOUT_RULES.TEXT_SCALE_ATTR);
+    }
   }
 }
 
@@ -431,6 +468,7 @@ const CARD_LAYOUT = {
   setAttrIfChanged,
   removeAttrIfPresent,
   discoverFeedPosts,
+  classifyTextScale,
   findCardSections,
   findBodySplit,
   findFeedMountPoint,

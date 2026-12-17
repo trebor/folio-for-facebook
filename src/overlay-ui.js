@@ -172,12 +172,12 @@ function createOverlayUi(handlers) {
         '  <div class="fbfo-help-header">',
         '    <div>',
         '      <h2 class="fbfo-help-title">Folio for Facebook</h2>',
-        '      <p class="fbfo-help-tagline">A calmer, one-post-at-a-time Friends feed reader.</p>',
+        '      <p class="fbfo-help-tagline">A calmer, one-post-at-a-time reader for Facebook.</p>',
         '    </div>',
         '    <button type="button" class="fbfo-help-close" data-fbfo-help-close="true" aria-label="Close help">&times;</button>',
         '  </div>',
         '  <ul class="fbfo-help-list">',
-        '    <li><strong>One page at a time:</strong> Redirects Home to your Friends feed and shows one post per screen instead of endless scroll.</li>',
+        '    <li><strong>One page at a time:</strong> Replaces endless scroll with a focused single-post view of your friends\u2019 updates.</li>',
         '    <li><strong>Local seen tracking:</strong> Remembers viewed posts on your device so future visits skip them; posts seen this visit stay navigable with Back and Forward.</li>',
         '    <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can close the tab or load more intentionally.</li>',
         '  </ul>',
@@ -326,9 +326,9 @@ function createOverlayUi(handlers) {
   }
 
   /**
-   * Shows or hides the mindful "You're all caught up" end-of-batch card.
+   * Shows or hides the mindful end-of-batch / loading / unloaded-post status card.
    * @param {boolean} show
-   * @param {{ subtitle?: string, loading?: boolean, canShowSeen?: boolean, hint?: string }} options
+   * @param {{ checking?: boolean, loading?: boolean, unloadedPost?: boolean, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }} options
    */
   function syncEndCard(show, options) {
     if (!show) {
@@ -356,8 +356,9 @@ function createOverlayUi(handlers) {
         '  <p class="fbfo-end-subtitle" data-fbfo-end-subtitle="true"></p>',
         '  <div class="fbfo-end-actions" data-fbfo-end-actions="true">',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="close-tab">Done for now</button>',
-        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="load-more">Load more posts</button>',
-        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="show-seen" hidden>Show seen posts</button>',
+        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="load-more">Check for more posts</button>',
+        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="skip-post" hidden>Skip to next post</button>',
+        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="open-post" hidden>Open on Facebook</button>',
         '  </div>',
         '  <p class="fbfo-end-hint" data-fbfo-end-hint="true"></p>',
         '</div>',
@@ -370,35 +371,63 @@ function createOverlayUi(handlers) {
         const action = btn.getAttribute('data-fbfo-end-action');
         if (action === 'close-tab') handlers.onCloseTab();
         else if (action === 'load-more') handlers.onLoadMore();
-        else if (action === 'show-seen') handlers.onShowSeenFromEnd();
+        else if (action === 'skip-post' && typeof handlers.onSkipPost === 'function') {
+          handlers.onSkipPost();
+        } else if (action === 'open-post') {
+          const url = btn.getAttribute('data-fbfo-post-url');
+          if (url) window.open(url, '_blank', 'noopener,noreferrer');
+        }
       });
     }
 
+    const cardEl = endCardEl.querySelector('.fbfo-end-card');
     const spinnerEl = endCardEl.querySelector('[data-fbfo-end-spinner]');
     const titleEl = endCardEl.querySelector('[data-fbfo-end-title]');
     const subtitleEl = endCardEl.querySelector('[data-fbfo-end-subtitle]');
     const actionsEl = endCardEl.querySelector('[data-fbfo-end-actions]');
+    const closeTabBtn = endCardEl.querySelector('[data-fbfo-end-action="close-tab"]');
     const loadMoreBtn = endCardEl.querySelector('[data-fbfo-end-action="load-more"]');
-    const showSeenBtn = endCardEl.querySelector('[data-fbfo-end-action="show-seen"]');
+    const skipPostBtn = endCardEl.querySelector('[data-fbfo-end-action="skip-post"]');
+    const openPostBtn = endCardEl.querySelector('[data-fbfo-end-action="open-post"]');
     const hintEl = endCardEl.querySelector('[data-fbfo-end-hint]');
 
+    const isBusy = Boolean(options.checking || options.loading);
+    const isUnloaded = Boolean(options.unloadedPost);
+    if (cardEl) {
+      cardEl.classList.toggle('fbfo-end-card--busy', isBusy);
+      cardEl.classList.toggle('fbfo-end-card--muted', isUnloaded);
+    }
     if (spinnerEl) {
-      spinnerEl.hidden = !options.checking;
+      spinnerEl.hidden = !isBusy;
     }
     setTextIfChanged(titleEl, options.title || 'You\u2019re all caught up');
-    setTextIfChanged(subtitleEl, options.subtitle || '');
+    if (subtitleEl) {
+      const sub = options.subtitle || '';
+      setTextIfChanged(subtitleEl, sub);
+      subtitleEl.hidden = !sub;
+    }
     if (actionsEl) {
-      actionsEl.hidden = Boolean(options.checking);
+      actionsEl.hidden = isBusy;
+    }
+    if (closeTabBtn) {
+      closeTabBtn.hidden = isUnloaded;
     }
     if (loadMoreBtn) {
-      loadMoreBtn.disabled = Boolean(options.loading);
-      let btnText = 'Load more posts';
-      if (options.loading) btnText = 'Loading more posts...';
-      else if (options.hasMoreReady) btnText = 'Continue reading';
-      setTextIfChanged(loadMoreBtn, btnText);
+      loadMoreBtn.hidden = isUnloaded;
+      loadMoreBtn.disabled = isBusy;
+      setTextIfChanged(loadMoreBtn, 'Check for more posts');
     }
-    if (showSeenBtn) {
-      showSeenBtn.hidden = !options.canShowSeen;
+    if (skipPostBtn) {
+      skipPostBtn.hidden = !isUnloaded;
+    }
+    if (openPostBtn) {
+      const hasUrl = isUnloaded && Boolean(options.postUrl);
+      openPostBtn.hidden = !hasUrl;
+      if (hasUrl) {
+        setAttrIfChanged(openPostBtn, 'data-fbfo-post-url', options.postUrl);
+      } else {
+        openPostBtn.removeAttribute('data-fbfo-post-url');
+      }
     }
     if (hintEl) {
       setTextIfChanged(hintEl, options.hint || '');
@@ -441,8 +470,8 @@ function createFolioLauncher(onEnterFolio) {
       btnEl.id = LAUNCHER_ID;
       btnEl.type = 'button';
       btnEl.className = 'fbfo-launcher';
-      btnEl.title = 'Open Folio Friends reader';
-      btnEl.setAttribute('aria-label', 'Open Folio Friends reader');
+      btnEl.title = 'Open Folio';
+      btnEl.setAttribute('aria-label', 'Open Folio');
 
       const img = document.createElement('img');
       img.alt = 'Folio';

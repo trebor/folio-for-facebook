@@ -46,6 +46,7 @@ const ACTIVE_POST_ATTR = 'data-fbfo-active-post';
 const WIDE_ANCESTOR_ATTR = 'data-fbfo-wide-ancestor';
 const WIDE_CARD_ATTR = 'data-fbfo-wide-card';
 const WIDE_SLOT_ATTR = 'data-fbfo-slot';
+const TEXT_SCALE_ATTR = 'data-fbfo-text-scale';
 
 const VIRTUALIZED_SELECTOR = '[data-virtualized="true"]';
 const LOADING_STATE_SELECTOR = '[data-visualcompletion="loading-state"]';
@@ -79,6 +80,7 @@ const RULES = {
   WIDE_ANCESTOR_ATTR,
   WIDE_CARD_ATTR,
   WIDE_SLOT_ATTR,
+  TEXT_SCALE_ATTR,
   VIRTUALIZED_SELECTOR,
   LOADING_STATE_SELECTOR,
   POST_CONTAINER_SELECTORS,

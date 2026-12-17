@@ -4,10 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   resolveHotkeyAction,
+  resolveEndCardState,
   isEditableTarget,
   findNextEligibleIndex,
   findPrevEligibleIndex,
   findNearestEligibleIndex,
+  findSavedPostIndex,
   findCardSections,
   findBodySplit,
 } = require('../src/single-post-view');
@@ -274,4 +276,160 @@ test('discoverFeedPosts finds post rows via like_button LCA when Facebook omits 
     '[aria-posinset]',
   ]);
   assert.deepEqual(discovered, [row1, row2, row3]);
+});
+
+test('classifyTextScale assigns short, medium, long tiers for text-only posts and null when media exists', () => {
+  const { classifyTextScale } = require('../src/card-layout');
+
+  function makeBody(text, withImg = false) {
+    return {
+      querySelector(sel) {
+        if (sel.includes('story_message')) {
+          return { textContent: text };
+        }
+        if (sel.includes('img')) {
+          return withImg ? { tagName: 'IMG' } : null;
+        }
+        return null;
+      },
+    };
+  }
+
+  assert.equal(classifyTextScale(makeBody('Short update today!')), 'short');
+  assert.equal(classifyTextScale(makeBody('a'.repeat(250))), 'medium');
+  assert.equal(classifyTextScale(makeBody('a'.repeat(600))), 'long');
+  assert.equal(classifyTextScale(makeBody('With photo', true)), null);
+});
+
+test('resolveEndCardState covers loading, arrival, reading, checking for more, and caught up states', () => {
+  const base = {
+    entriesCount: 0,
+    activeIdx: -1,
+    atEndCard: false,
+    isBootLoading: false,
+    isInitialChecking: false,
+    isUnloadedPost: false,
+    pendingAdvance: false,
+    loadMoreTimedOut: false,
+    checkedCount: 0,
+    seenCount: 0,
+  };
+
+  const boot = resolveEndCardState({ ...base, isBootLoading: true });
+  assert.equal(boot.show, true);
+  assert.equal(boot.checking, true);
+  assert.equal(boot.title, 'Loading\u2026');
+  assert.equal(boot.subtitle, '');
+
+  const checking = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    isInitialChecking: true,
+    seenCount: 10,
+  });
+  assert.equal(checking.show, true);
+  assert.equal(checking.checking, true);
+  assert.equal(checking.title, 'Loading\u2026');
+
+  const reading = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 0,
+  });
+  assert.equal(reading.show, false);
+
+  const loadingPost = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 2,
+    postNumber: 3,
+    isLoadingPost: true,
+  });
+  assert.equal(loadingPost.show, true);
+  assert.equal(loadingPost.loading, true);
+  assert.equal(loadingPost.title, 'Loading post #3\u2026');
+
+  const unloaded = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 2,
+    postNumber: 3,
+    postUrl: 'https://www.facebook.com/alex/posts/12345',
+    isUnloadedPost: true,
+  });
+  assert.equal(unloaded.show, true);
+  assert.equal(unloaded.unloadedPost, true);
+  assert.equal(unloaded.title, 'Post #3 didn\u2019t load');
+  assert.equal(unloaded.postUrl, 'https://www.facebook.com/alex/posts/12345');
+  assert.match(unloaded.subtitle, /Facebook/);
+
+  const checkingMore = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 3,
+    atEndCard: true,
+    pendingAdvance: true,
+    seenCount: 10,
+  });
+  assert.equal(checkingMore.show, true);
+  assert.equal(checkingMore.loading, true);
+  assert.equal(checkingMore.title, 'Checking for more posts\u2026');
+  assert.equal(checkingMore.subtitle, '');
+
+  const timedOut = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 3,
+    atEndCard: true,
+    loadMoreTimedOut: true,
+    checkedCount: 4,
+    seenCount: 10,
+  });
+  assert.equal(timedOut.title, 'No more posts');
+  assert.match(timedOut.subtitle, /nothing else to load/i);
+
+  const caughtUpAfterVisit = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 3,
+    atEndCard: true,
+    checkedCount: 4,
+    seenCount: 10,
+  });
+  assert.equal(caughtUpAfterVisit.title, 'You\u2019re all caught up');
+  assert.match(caughtUpAfterVisit.subtitle, /You read 4 posts/);
+  assert.ok(caughtUpAfterVisit.hint.includes('\u2190'));
+
+  const returningNothingNew = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: -1,
+    seenCount: 10,
+  });
+  assert.equal(returningNothingNew.title, 'No new posts');
+  assert.match(returningNothingNew.subtitle, /last visit/);
+  assert.equal(returningNothingNew.hint, '');
+
+  const firstTimeEmpty = resolveEndCardState({
+    ...base,
+    entriesCount: 0,
+    activeIdx: -1,
+    atEndCard: true,
+    seenCount: 0,
+  });
+  assert.equal(firstTimeEmpty.title, 'No posts right now');
+  assert.match(firstTimeEmpty.subtitle, /Friends feed/);
+});
+
+test('findSavedPostIndex restores matching eligible post across multi-ID candidates and ignores ineligible posts', () => {
+  const entries = [
+    { eligible: true, postIds: ['fp:alice:1111'] },
+    { eligible: false, postIds: ['reel:999', 'fp:bob:2222'] },
+    { eligible: true, postIds: ['photo:555', 'fp:carol:3333'] },
+  ];
+
+  assert.equal(findSavedPostIndex(entries, ['fp:carol:3333']), 2);
+  assert.equal(findSavedPostIndex(entries, ['photo:555']), 2);
+  assert.equal(findSavedPostIndex(entries, ['reel:999']), -1);
+  assert.equal(findSavedPostIndex(entries, ['fp:missing:0000']), -1);
 });

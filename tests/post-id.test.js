@@ -5,9 +5,12 @@ const assert = require('node:assert/strict');
 const {
   isVirtualizedPost,
   canonicalizePermalink,
+  extractPostIds,
   extractPostId,
   isSeenInMap,
+  isAnySeenInMap,
   markSeenInMap,
+  markManySeenInMap,
   unmarkSeenInMap,
 } = require('../src/post-id');
 
@@ -44,6 +47,12 @@ function makeEl(tag, attrs = {}, children = []) {
         }
         if (sel === 'img[src]') {
           return candidate.tagName === 'IMG' && candidate.getAttribute('src') !== null;
+        }
+        if (sel === 'video[poster]') {
+          return (
+            candidate.tagName === 'VIDEO' &&
+            candidate.getAttribute('poster') !== null
+          );
         }
         if (sel === 'span[dir="auto"]') {
           return (
@@ -159,11 +168,46 @@ test('extractPostId stays stable when pfbid, relative timestamps, comment counts
   assert.equal(id1, id2);
 });
 
-test('extractPostId returns null for virtualized placeholders', () => {
+test('extractPostId stays stable across See more expansion and lazy image load timing', () => {
+  const longText =
+    'Question: Are there companies that upcycle laptops? There are artists and first-responders who could use decommissioned laptops from startups.';
+  const truncated = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      `${longText.slice(0, 105)}... See more`,
+    ]),
+  ]);
+  const expandedWithLazyImg = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [longText]),
+    makeEl('img', {
+      src: 'https://scontent.xx.fbcdn.net/v/t39/474492858_10233774453172809_n.jpg',
+    }),
+  ]);
+
+  assert.equal(extractPostId(truncated), extractPostId(expandedWithLazyImg));
+});
+
+test('extractPostId returns null for virtualized placeholders and partial header-only posts', () => {
   const placeholder = makeEl('div', {}, [
     makeEl('div', { 'data-virtualized': 'true' }, []),
   ]);
   assert.equal(extractPostId(placeholder), null);
+
+  const partialHeaderOnly = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    makeEl('span', { dir: 'auto' }, ['3 hours ago']),
+  ]);
+  assert.equal(extractPostId(partialHeaderOnly), null);
+
+  const videoOnly = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    makeEl('video', {
+      poster: 'https://scontent.xx.fbcdn.net/v/t15/1234567_8901234_n.jpg?oh=abc',
+    }),
+  ]);
+  const videoId = extractPostId(videoOnly);
+  assert.ok(videoId && videoId.startsWith('fp:alex.rivera:'));
 });
 
 test('markSeenInMap records entries, prunes oldest past maxEntries, and unmarkSeenInMap removes one', () => {
@@ -181,4 +225,39 @@ test('markSeenInMap records entries, prunes oldest past maxEntries, and unmarkSe
   map = unmarkSeenInMap(map, 'p2');
   assert.equal(isSeenInMap(map, 'p2'), false);
   assert.equal(isSeenInMap(map, 'p3'), true);
+});
+
+test('extractPostIds matches across reloads when a permalink appears lazily and ignores obfuscated description decoys', () => {
+  const visit1NoPermalink = makeEl('div', {}, [
+    makeEl('span', { 'data-ad-rendering-role': 'profile_name' }, [
+      makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    ]),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      'Great hike today in Yosemite with the whole crew',
+    ]),
+    makeEl('span', { 'data-ad-rendering-role': 'description' }, [
+      'gASLcfgw1WR4kZr6YEPhOA35VKVZAMtjHqRE2OWj1MAoJABhIgv7Vs8J4VoH',
+    ]),
+  ]);
+
+  const visit2WithLazyPermalink = makeEl('div', {}, [
+    makeEl('span', { 'data-ad-rendering-role': 'profile_name' }, [
+      makeEl('a', { href: 'https://www.facebook.com/alex.rivera' }, ['Alex Rivera']),
+    ]),
+    makeEl('a', { href: 'https://www.facebook.com/photo/?fbid=987654321' }, ['Photo']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      'Great hike today in Yosemite with the whole crew',
+    ]),
+    makeEl('span', { 'data-ad-rendering-role': 'description' }, [
+      'DIFFERENT_RANDOM_DECOY_TOKEN_9999999999999999999999999',
+    ]),
+  ]);
+
+  const ids1 = extractPostIds(visit1NoPermalink);
+  const ids2 = extractPostIds(visit2WithLazyPermalink);
+  assert.ok(ids1.length >= 1);
+  assert.ok(ids2.includes('photo:987654321'));
+
+  const seenMap = markManySeenInMap({}, ids1, 1000, 100);
+  assert.equal(isAnySeenInMap(seenMap, ids2), true);
 });

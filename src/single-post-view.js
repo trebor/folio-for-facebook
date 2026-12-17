@@ -22,6 +22,7 @@ const SPV_UI =
 
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const SINGLE_POST_BODY_CLASS = 'fbfo-single-post-mode';
+const LAST_POST_IDS_KEY = 'fbfo_last_active_post_ids';
 const HYDRATION_TIMEOUT_MS = 700;
 const INITIAL_CHECK_MIN_MS = 1500;
 const INITIAL_CHECK_TIMEOUT_MS = 2800;
@@ -106,6 +107,65 @@ function findPrevEligibleIndex(items, fromIndex) {
   return -1;
 }
 
+function pauseMediaInEl(el) {
+  if (!el || typeof el.querySelectorAll !== 'function') return;
+  const media = el.querySelectorAll('video, audio');
+  for (let i = 0; i < media.length; i += 1) {
+    if (typeof media[i].pause === 'function' && !media[i].paused) {
+      try {
+        media[i].pause();
+      } catch {
+        // Ignore playback pause errors on detached or restricted media nodes.
+      }
+    }
+  }
+}
+
+/**
+ * Finds the first eligible entry whose candidate `postIds` intersect `savedIds`.
+ * Respects `eligible` so returning from a Reel or reloading restores your exact
+ * spot in both Hide-Seen and Show-Seen modes without resurrecting skipped posts.
+ * @param {Array<{ eligible: boolean, postIds?: string[] }>} entries
+ * @param {string[]} savedIds
+ * @returns {number}
+ */
+function findSavedPostIndex(entries, savedIds) {
+  if (!Array.isArray(savedIds) || savedIds.length === 0) return -1;
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (!entry || !entry.eligible || !Array.isArray(entry.postIds)) continue;
+    if (entry.postIds.some((id) => savedIds.includes(id))) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function readSavedPostIds() {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return [];
+    const raw = window.sessionStorage.getItem(LAST_POST_IDS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSavedPostIds(postIds) {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (!Array.isArray(postIds) || postIds.length === 0) return;
+    const serialized = JSON.stringify(postIds);
+    if (window.sessionStorage.getItem(LAST_POST_IDS_KEY) !== serialized) {
+      window.sessionStorage.setItem(LAST_POST_IDS_KEY, serialized);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
 /**
  * Finds the nearest eligible index starting at `preferredIndex` (forward first,
  * then backward).
@@ -124,6 +184,197 @@ function findNearestEligibleIndex(items, preferredIndex) {
   return -1;
 }
 
+function isNodeVisuallyVisible(el, minW, minH) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+  if (typeof el.closest === 'function' && el.closest('[data-visualcompletion="loading-state"]')) {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= minW || rect.height <= minH) return false;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.opacity === '0'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Returns true when an active post container has no visible rendered content
+ * (virtualized placeholder, empty shell, ad-blocked/collapsed card, or
+ * screen-reader-only text with zero visible layout boxes).
+ * @param {Element | null | undefined} postEl
+ * @returns {boolean}
+ */
+function isPostVisuallyBlank(postEl) {
+  if (!postEl) return true;
+  if (SPV_POST_ID.hasVirtualizedPlaceholder(postEl)) return true;
+  if (SPV_POST_ID.isEmptyPostShell(postEl)) return true;
+
+  if (typeof postEl.querySelectorAll === 'function') {
+    const media = postEl.querySelectorAll('img, video, iframe, canvas');
+    for (let i = 0; i < media.length; i += 1) {
+      if (isNodeVisuallyVisible(media[i], 16, 16)) return false;
+    }
+
+    const contentNodes = postEl.querySelectorAll(
+      '[data-ad-rendering-role], a[href], span[dir="auto"]',
+    );
+    for (let i = 0; i < contentNodes.length; i += 1) {
+      const node = contentNodes[i];
+      if (!String(node.textContent || '').trim()) continue;
+      if (isNodeVisuallyVisible(node, 4, 10)) return false;
+    }
+    return true;
+  }
+
+  return String(postEl.innerText || '').trim().length === 0;
+}
+
+/**
+ * Resolves the exact end/status card view-model from controller state so every
+ * loading, arrival, unloaded-post, and caught-up case is mutually exclusive.
+ * @param {{
+ *   entriesCount: number,
+ *   activeIdx: number,
+ *   postNumber?: number | null,
+ *   postUrl?: string | null,
+ *   atEndCard: boolean,
+ *   isBootLoading: boolean,
+ *   isInitialChecking: boolean,
+ *   isLoadingPost?: boolean,
+ *   isUnloadedPost: boolean,
+ *   pendingAdvance: boolean,
+ *   loadMoreTimedOut: boolean,
+ *   checkedCount: number,
+ *   seenCount: number,
+ * }} state
+ * @returns {{ show: boolean, checking?: boolean, loading?: boolean, unloadedPost?: boolean, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }}
+ */
+function resolveEndCardState(state) {
+  const {
+    entriesCount,
+    activeIdx,
+    postNumber = null,
+    postUrl = null,
+    atEndCard,
+    isBootLoading,
+    isInitialChecking,
+    isLoadingPost = false,
+    isUnloadedPost,
+    pendingAdvance,
+    loadMoreTimedOut,
+    checkedCount,
+    seenCount,
+  } = state;
+
+  if (isBootLoading || isInitialChecking) {
+    return {
+      show: true,
+      checking: true,
+      loading: false,
+      unloadedPost: false,
+      title: 'Loading\u2026',
+      subtitle: '',
+      hint: '',
+    };
+  }
+
+  const allLoadedSeen = activeIdx === -1 && entriesCount > 0;
+  if (!atEndCard && !allLoadedSeen) {
+    if (isLoadingPost && activeIdx !== -1) {
+      return {
+        show: true,
+        checking: false,
+        loading: true,
+        unloadedPost: false,
+        title: postNumber ? `Loading post #${postNumber}\u2026` : 'Loading post\u2026',
+        subtitle: '',
+        hint: '',
+      };
+    }
+    if (isUnloadedPost && activeIdx !== -1) {
+      return {
+        show: true,
+        checking: false,
+        loading: false,
+        unloadedPost: true,
+        postUrl,
+        title: postNumber ? `Post #${postNumber} didn\u2019t load` : 'This post didn\u2019t load',
+        subtitle: 'Facebook left this slot blank.',
+        hint: 'Press \u2192 to continue or \u2190 to go back.',
+      };
+    }
+    return { show: false };
+  }
+
+  const hint = activeIdx !== -1 ? 'Press \u2190 to return to the last post.' : '';
+
+  if (pendingAdvance) {
+    return {
+      show: true,
+      checking: false,
+      loading: true,
+      unloadedPost: false,
+      title: 'Checking for more posts\u2026',
+      subtitle: '',
+      hint,
+    };
+  }
+
+  if (loadMoreTimedOut) {
+    return {
+      show: true,
+      checking: false,
+      loading: false,
+      unloadedPost: false,
+      title: 'No more posts',
+      subtitle: 'Facebook has nothing else to load right now.',
+      hint,
+    };
+  }
+
+  if (checkedCount > 0) {
+    const noun = checkedCount === 1 ? 'post' : 'posts';
+    return {
+      show: true,
+      checking: false,
+      loading: false,
+      unloadedPost: false,
+      title: 'You\u2019re all caught up',
+      subtitle: `You read ${checkedCount} ${noun} this visit. Good time to step away.`,
+      hint,
+    };
+  }
+
+  if (seenCount > 0) {
+    return {
+      show: true,
+      checking: false,
+      loading: false,
+      unloadedPost: false,
+      title: 'No new posts',
+      subtitle: 'Nothing new since your last visit.',
+      hint: '',
+    };
+  }
+
+  return {
+    show: true,
+    checking: false,
+    loading: false,
+    unloadedPost: false,
+    title: 'No posts right now',
+    subtitle: 'Your Friends feed has no posts to show.',
+    hint: '',
+  };
+}
+
 /**
  * Creates the in-page single-post viewer controller.
  * @param {{
@@ -138,10 +389,10 @@ function findNearestEligibleIndex(items, preferredIndex) {
  */
 function createSinglePostController(callbacks) {
   let activePostEl = null;
-  let lastActivePostId = null;
+  let lastActivePostIds = readSavedPostIds();
   let sessionViewedSet = new WeakSet();
   let sessionViewedIds = new Set();
-  let stuckVirtualizedSet = new WeakSet();
+  let unloadedPostSet = new WeakSet();
   let keptUnseenIds = new Set();
   let lastDirection = 1;
   let atEndCard = false;
@@ -151,6 +402,7 @@ function createSinglePostController(callbacks) {
   let pendingAdvance = false;
   let loadMoreTimedOut = false;
   let hydrationTimer = null;
+  let hydrationWatchedEl = null;
   let initialCheckTimer = null;
   let initialCheckMinTimer = null;
   let loadMoreTimer = null;
@@ -167,6 +419,7 @@ function createSinglePostController(callbacks) {
       window.clearTimeout(hydrationTimer);
       hydrationTimer = null;
     }
+    hydrationWatchedEl = null;
   }
 
   function clearLoadMoreTimer() {
@@ -210,48 +463,60 @@ function createSinglePostController(callbacks) {
     }, INITIAL_CHECK_TIMEOUT_MS);
   }
 
-  function getOrExtractPostId(post) {
-    const cached = post.getAttribute(SPV_RULES.POST_ID_ATTR);
-    if (cached) return cached;
-
-    const extracted = SPV_POST_ID.extractPostId(post);
-    if (extracted) {
-      post.setAttribute(SPV_RULES.POST_ID_ATTR, extracted);
+  function getOrExtractPostIds(post) {
+    const extracted = SPV_POST_ID.extractPostIds(post);
+    if (extracted.length > 0) {
+      post.setAttribute(SPV_RULES.POST_ID_ATTR, extracted[0]);
+      return extracted;
     }
-    return extracted;
+    const cached = post.getAttribute(SPV_RULES.POST_ID_ATTR);
+    return cached ? [cached] : [];
   }
 
   function buildEntries(posts) {
     return posts.map((el) => {
       const isVirt = SPV_POST_ID.hasVirtualizedPlaceholder(el);
-      if (!isVirt) {
-        stuckVirtualizedSet.delete(el);
-      }
       const isEmpty = SPV_POST_ID.isEmptyPostShell(el);
-      const isStuckVirt = isVirt && stuckVirtualizedSet.has(el);
-      const postId = getOrExtractPostId(el);
-      const seen = SPV_POST_ID.isSeenInMap(currentState.seenMap, postId);
+      const postIds = getOrExtractPostIds(el);
+      const postId = postIds[0] || null;
+      const seen = SPV_POST_ID.isAnySeenInMap(currentState.seenMap, postIds);
       const viewedThisSession = sessionViewedSet.has(el);
       const eligible =
         !isEmpty &&
-        !isStuckVirt &&
         (!currentState.hideSeenPosts || !seen || viewedThisSession);
-      return { el, postId, seen, viewedThisSession, isVirt, eligible };
+      return { el, postId, postIds, seen, viewedThisSession, isVirt, eligible };
     });
   }
 
   function watchHydration(postEl) {
-    clearHydrationTimer();
-    if (!postEl || !SPV_POST_ID.hasVirtualizedPlaceholder(postEl)) return;
+    if (!postEl) {
+      clearHydrationTimer();
+      return;
+    }
 
+    if (!isPostVisuallyBlank(postEl)) {
+      unloadedPostSet.delete(postEl);
+      clearHydrationTimer();
+      return;
+    }
+
+    if (unloadedPostSet.has(postEl)) {
+      clearHydrationTimer();
+      return;
+    }
+
+    if (hydrationTimer !== null && hydrationWatchedEl === postEl) {
+      return;
+    }
+
+    clearHydrationTimer();
+    hydrationWatchedEl = postEl;
     window.dispatchEvent(new Event('scroll'));
     hydrationTimer = window.setTimeout(() => {
       hydrationTimer = null;
-      if (
-        postEl === activePostEl &&
-        SPV_POST_ID.hasVirtualizedPlaceholder(postEl)
-      ) {
-        stuckVirtualizedSet.add(postEl);
+      hydrationWatchedEl = null;
+      if (postEl === activePostEl && isPostVisuallyBlank(postEl)) {
+        unloadedPostSet.add(postEl);
         render(currentPosts);
       }
     }, HYDRATION_TIMEOUT_MS);
@@ -259,25 +524,29 @@ function createSinglePostController(callbacks) {
 
   function markActivePostSeen() {
     if (!activePostEl) return;
-    const postId = getOrExtractPostId(activePostEl);
-    if (!postId) return;
+    const postIds = getOrExtractPostIds(activePostEl);
+    if (postIds.length === 0) return;
     sessionViewedSet.add(activePostEl);
-    sessionViewedIds.add(postId);
-    if (!keptUnseenIds.has(postId)) {
-      callbacks.onMarkSeen(postId);
+    sessionViewedIds.add(postIds[0]);
+    if (!postIds.some((id) => keptUnseenIds.has(id))) {
+      callbacks.onMarkSeen(postIds);
     }
   }
 
   function toggleKeepUnseen() {
     if (!activePostEl) return;
-    const postId = getOrExtractPostId(activePostEl);
-    if (!postId) return;
+    const postIds = getOrExtractPostIds(activePostEl);
+    if (postIds.length === 0) return;
 
-    if (keptUnseenIds.has(postId)) {
-      keptUnseenIds.delete(postId);
+    if (postIds.some((id) => keptUnseenIds.has(id))) {
+      for (let i = 0; i < postIds.length; i += 1) {
+        keptUnseenIds.delete(postIds[i]);
+      }
     } else {
-      keptUnseenIds.add(postId);
-      callbacks.onUnmarkSeen(postId);
+      for (let i = 0; i < postIds.length; i += 1) {
+        keptUnseenIds.add(postIds[i]);
+      }
+      callbacks.onUnmarkSeen(postIds);
     }
     render(currentPosts);
   }
@@ -424,11 +693,7 @@ function createSinglePostController(callbacks) {
       if (typeof callbacks.onCloseTab === 'function') callbacks.onCloseTab();
     },
     onLoadMore: loadMoreFromEndCard,
-    onShowSeenFromEnd: () => {
-      atEndCard = false;
-      loadMoreTimedOut = false;
-      callbacks.onToggleHideSeen(false);
-    },
+    onSkipPost: goNext,
   });
 
   function handleKeyDown(event) {
@@ -520,8 +785,8 @@ function createSinglePostController(callbacks) {
     document.documentElement.classList.add(SINGLE_POST_BODY_CLASS);
 
     let activeIdx = entries.findIndex((e) => e.el === activePostEl);
-    if (activeIdx === -1 && lastActivePostId) {
-      const byId = entries.findIndex((e) => e.postId === lastActivePostId);
+    if (activeIdx === -1 && lastActivePostIds.length > 0) {
+      const byId = findSavedPostIndex(entries, lastActivePostIds);
       if (byId !== -1) {
         activeIdx = byId;
         activePostEl = entries[byId].el;
@@ -573,12 +838,9 @@ function createSinglePostController(callbacks) {
       clearInitialCheckTimer();
     }
 
-    if (activeIdx !== -1 && entries[activeIdx].postId) {
-      lastActivePostId = entries[activeIdx].postId;
-      if (!entries[activeIdx].seen) {
-        sessionViewedSet.add(entries[activeIdx].el);
-        sessionViewedIds.add(entries[activeIdx].postId);
-      }
+    if (activeIdx !== -1 && entries[activeIdx].postIds.length > 0) {
+      lastActivePostIds = entries[activeIdx].postIds;
+      writeSavedPostIds(lastActivePostIds);
     }
 
     for (let i = 0; i < entries.length; i += 1) {
@@ -588,6 +850,7 @@ function createSinglePostController(callbacks) {
         SPV_LAYOUT.removeAttrIfPresent(entry.el, SPV_RULES.PAGER_HIDDEN_ATTR);
         SPV_LAYOUT.setAttrIfChanged(entry.el, SPV_RULES.ACTIVE_POST_ATTR, 'true');
       } else {
+        pauseMediaInEl(entry.el);
         SPV_LAYOUT.setAttrIfChanged(entry.el, SPV_RULES.PAGER_HIDDEN_ATTR, 'true');
         SPV_LAYOUT.removeAttrIfPresent(entry.el, SPV_RULES.ACTIVE_POST_ATTR);
       }
@@ -601,7 +864,24 @@ function createSinglePostController(callbacks) {
 
     const activeEntry = activeIdx !== -1 ? entries[activeIdx] : null;
     const activePostId = activeEntry ? activeEntry.postId : null;
-    const isKeptUnseen = Boolean(activePostId && keptUnseenIds.has(activePostId));
+    const isKeptUnseen = Boolean(
+      activeEntry && activeEntry.postIds.some((id) => keptUnseenIds.has(id)),
+    );
+    const activeIsBlank = Boolean(activePostEl && isPostVisuallyBlank(activePostEl));
+    if (activePostEl && !activeIsBlank) {
+      unloadedPostSet.delete(activePostEl);
+    }
+    const isUnloadedPost = Boolean(
+      activePostEl && activeIsBlank && unloadedPostSet.has(activePostEl),
+    );
+    const isLoadingPost = Boolean(
+      activePostEl && activeIsBlank && !isUnloadedPost,
+    );
+    const postNumber = activeEligiblePos !== -1 ? activeEligiblePos + 1 : null;
+    const postUrl = isUnloadedPost
+      ? SPV_POST_ID.extractOpenablePostUrl(activePostEl)
+      : null;
+    const isBootLoading = entries.length === 0 && !initialSettled && !atEndCard;
     const allLoadedSeen = activeIdx === -1 && entries.length > 0;
     const isInitialChecking =
       (initialCheckInProgress && initialCheckMinHold) ||
@@ -610,14 +890,32 @@ function createSinglePostController(callbacks) {
       startInitialCheck();
     }
 
-    const showEndCard = isInitialChecking || atEndCard || allLoadedSeen;
+    const endCardState = resolveEndCardState({
+      entriesCount: entries.length,
+      activeIdx,
+      postNumber,
+      postUrl,
+      atEndCard,
+      isBootLoading,
+      isInitialChecking,
+      isLoadingPost,
+      isUnloadedPost,
+      pendingAdvance,
+      loadMoreTimedOut,
+      checkedCount: sessionViewedIds.size,
+      seenCount,
+    });
+    const showEndCard = endCardState.show;
+    const isPostSlotCard = Boolean(isLoadingPost || endCardState.unloadedPost);
+    const isBusyCard = Boolean(endCardState.checking || endCardState.loading);
+    const isOverlayCard = showEndCard && !isPostSlotCard;
 
     overlayUi.syncBar({
       singlePostMode: true,
       hideSeenPosts: currentState.hideSeenPosts,
       seenCount,
-      pendingAdvance: pendingAdvance || isInitialChecking,
-      atEndCard: showEndCard && !isInitialChecking,
+      pendingAdvance: isOverlayCard && isBusyCard,
+      atEndCard: isOverlayCard && !isBusyCard,
       activePos: activeEligiblePos,
       totalEligible: eligibleEntries.length,
       activeIsSeen: showEndCard ? false : Boolean(activeEntry && activeEntry.seen),
@@ -630,42 +928,12 @@ function createSinglePostController(callbacks) {
       true,
       posts,
     );
-    SPV_LAYOUT.syncWideLayout(showEndCard ? null : activePostEl);
-    watchHydration(showEndCard ? null : activePostEl);
-
-    if (isInitialChecking) {
-      overlayUi.syncEndCard(true, {
-        checking: true,
-        title: 'Checking for new posts\u2026',
-        subtitle: 'Skipping posts you\u2019ve already seen.',
-      });
-    } else if (showEndCard) {
-      const hasMoreReady =
-        activeIdx !== -1 && findNextEligibleIndex(entries, activeIdx) !== -1;
-      const checkedCount = sessionViewedIds.size;
-      const noun = checkedCount === 1 ? 'post' : 'posts';
-      let subtitle;
-      if (hasMoreReady) {
-        subtitle = 'More posts are ready if you want to keep reading.';
-      } else if (loadMoreTimedOut) {
-        subtitle = 'No newer posts loaded — you really are caught up.';
-      } else if (checkedCount > 0) {
-        subtitle = `You checked ${checkedCount} ${noun} this visit. Good time to step away.`;
-      } else {
-        subtitle = 'Every loaded post is already seen. Good time to step away.';
-      }
-      overlayUi.syncEndCard(true, {
-        checking: false,
-        title: 'You\u2019re all caught up',
-        subtitle,
-        loading: pendingAdvance,
-        hasMoreReady,
-        canShowSeen: currentState.hideSeenPosts && activeIdx === -1,
-        hint: activeIdx !== -1 ? 'Press \u2190 to return to the last post.' : '',
-      });
-    } else {
-      overlayUi.syncEndCard(false, {});
+    if (showEndCard && activePostEl) {
+      pauseMediaInEl(activePostEl);
     }
+    SPV_LAYOUT.syncWideLayout(showEndCard ? null : activePostEl);
+    watchHydration(isOverlayCard ? null : activePostEl);
+    overlayUi.syncEndCard(showEndCard, endCardState);
   }
 
   function sync(posts, state) {
@@ -710,10 +978,10 @@ function createSinglePostController(callbacks) {
     SPV_LAYOUT.syncWideLayout(null);
 
     activePostEl = null;
-    lastActivePostId = null;
+    lastActivePostIds = readSavedPostIds();
     sessionViewedSet = new WeakSet();
     sessionViewedIds.clear();
-    stuckVirtualizedSet = new WeakSet();
+    unloadedPostSet = new WeakSet();
     keptUnseenIds.clear();
     atEndCard = false;
     initialSettled = false;
@@ -734,10 +1002,12 @@ function createSinglePostController(callbacks) {
 
 const SINGLE_POST_VIEW = {
   resolveHotkeyAction,
+  resolveEndCardState,
   isEditableTarget,
   findNextEligibleIndex,
   findPrevEligibleIndex,
   findNearestEligibleIndex,
+  findSavedPostIndex,
   findCardSections: SPV_LAYOUT.findCardSections,
   findBodySplit: SPV_LAYOUT.findBodySplit,
   createSinglePostController,

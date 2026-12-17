@@ -119,6 +119,32 @@
     overflow: hidden;
   }
 
+  /* Clean 3-tier sizing for text-only posts using Facebook's native typeface */
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale] {
+    padding: 28px 88px 32px 28px !important;
+  }
+
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale="short"] [data-ad-rendering-role="story_message"] {
+    font-size: 24px !important;
+    line-height: 1.45 !important;
+  }
+
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale="medium"] [data-ad-rendering-role="story_message"] {
+    font-size: 20px !important;
+    line-height: 1.55 !important;
+  }
+
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale="long"] [data-ad-rendering-role="story_message"] {
+    font-size: 17px !important;
+    line-height: 1.62 !important;
+  }
+
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale] [data-ad-rendering-role="story_message"] span,
+  .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="body"][data-fbfo-text-scale] [data-ad-rendering-role="story_message"] div {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+
   .fbfo-single-post-mode [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"] > [data-fbfo-slot="header"] {
     grid-column: 1;
     grid-row: 1;
@@ -406,6 +432,20 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--secondary-text, #65676b);
+}
+
+.fbfo-empty-notice [hidden] {
+  display: none !important;
+}
+
+.fbfo-end-card--busy .fbfo-end-title,
+.fbfo-end-card--busy .fbfo-end-subtitle {
+  margin-bottom: 0;
+}
+
+.fbfo-end-card--muted .fbfo-end-icon {
+  filter: grayscale(0.75) opacity(0.8);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .fbfo-end-actions {

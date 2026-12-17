@@ -19,63 +19,21 @@
             <p id="status-text" class="status">Checking tab...</p>
           </div>
         </div>
-        <div class="header-actions">
-          <button id="toggle-help-btn" class="help-btn" type="button" title="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.7 9.6a2.3 2.3 0 0 1 4.5.8c0 1.5-2.2 2.2-2.2 2.2"/><line x1="12" y1="15.8" x2="12.01" y2="15.8"/></svg>
-          </button>
-          <label class="switch" title="Enable Folio on Friends feed">
-            <input id="toggle-enabled" type="checkbox" aria-label="Enable Folio on Friends feed" />
-            <span class="switch-track"></span>
-          </label>
-        </div>
       </header>
 
-      <section id="help-panel" class="help-panel" hidden>
-        <p class="help-intro">
-          A calmer, one-post-at-a-time Friends feed reader for Facebook.
-        </p>
-        <ul class="help-list">
-          <li><strong>One page at a time:</strong> Redirects Home to Friends and replaces endless scroll with single-post pages.</li>
-          <li><strong>Local seen tracking:</strong> Skips posts seen in earlier visits while keeping this visit navigable with Back/Forward.</li>
-          <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can step away cleanly.</li>
-        </ul>
-        <div class="help-keys">
-          <span><kbd>→</kbd>/<kbd>Space</kbd> Next</span>
-          <span><kbd>←</kbd> Prev</span>
-          <span><kbd>U</kbd> Keep unseen</span>
-          <span><kbd>H</kbd> Hide seen</span>
-          <span><kbd>F</kbd> Exit Folio</span>
-        </div>
-      </section>
-
-      <section id="controls-card" class="controls">
-        <label class="toggle-row" for="toggle-redirect">
-          <span class="row-left">
-            <span class="row-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><polyline points="14.5 10 19 14.5 14.5 19"/><path d="M5 5.5v5.5a3.5 3.5 0 0 0 3.5 3.5H19"/></svg>
-            </span>
-            <span class="row-copy">
-              <span class="toggle-label">Redirect Home to Friends</span>
-            </span>
-          </span>
-          <span class="switch switch-sm">
-            <input id="toggle-redirect" type="checkbox" />
-            <span class="switch-track"></span>
-          </span>
-        </label>
-
-        <label class="toggle-row" for="toggle-single-post">
+      <section class="controls">
+        <label class="toggle-row" for="toggle-active">
           <span class="row-left">
             <span class="row-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M16.9 7.1a7 7 0 1 1-9.8 0"/><line x1="12" y1="4" x2="12" y2="11.5"/></svg>
             </span>
             <span class="row-copy">
-              <span class="toggle-label">Single-post view</span>
-              <span class="toggle-hint">← / → / Space · F to exit</span>
+              <span class="toggle-label">Active</span>
+              <span class="toggle-hint">When off, click the owl button to open</span>
             </span>
           </span>
           <span class="switch switch-sm">
-            <input id="toggle-single-post" type="checkbox" />
+            <input id="toggle-active" type="checkbox" />
             <span class="switch-track"></span>
           </span>
         </label>
@@ -95,22 +53,40 @@
             <span class="switch-track"></span>
           </span>
         </label>
+
+        <button id="toggle-help-btn" class="row-btn" type="button" aria-expanded="false">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9.7 9.6a2.3 2.3 0 0 1 4.5.8c0 1.5-2.2 2.2-2.2 2.2"/><line x1="12" y1="15.8" x2="12.01" y2="15.8"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Help &amp; shortcuts</span>
+            </span>
+          </span>
+          <span class="row-chevron" aria-hidden="true">&#8250;</span>
+        </button>
+
+        <div id="help-panel" class="help-panel" hidden>
+          <p class="help-intro">
+            A calmer, one-post-at-a-time reader for Facebook.
+          </p>
+          <ul class="help-list">
+            <li><strong>One page at a time:</strong> Replaces endless scroll with a focused single-post view of your friends’ updates.</li>
+            <li><strong>Local seen tracking:</strong> Skips posts seen in earlier visits while keeping this visit navigable with Back/Forward.</li>
+            <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can step away cleanly.</li>
+          </ul>
+          <div class="help-keys">
+            <span><kbd>→</kbd>/<kbd>Space</kbd> Next</span>
+            <span><kbd>←</kbd> Prev</span>
+            <span><kbd>U</kbd> Keep unseen</span>
+            <span><kbd>H</kbd> Hide seen</span>
+            <span><kbd>F</kbd> Exit Folio</span>
+          </div>
+        </div>
       </section>
-
-      <footer class="actions">
-        <button id="open-friends-btn" class="action-btn" type="button">
-          Open Friends feed
-        </button>
-
-        <button id="reset-seen-btn" class="secondary-btn" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4.5 5.5 4.5 10 9 10"/><path d="M6.1 14.5a6.5 6.5 0 1 0 1.4-6.9L4.5 10"/></svg>
-          <span id="reset-seen-label">Reset seen posts</span>
-        </button>
-      </footer>
     </main>
 
     <script src="../src/rules.js"></script>
-    <script src="../src/feed-url.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
