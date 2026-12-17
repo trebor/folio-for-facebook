@@ -1,4 +1,4 @@
-/* FB Friends Only — Single-post viewer styles */
+/* Folio for Facebook — Single-post viewer styles */
 
 [data-fbfo-pager-hidden="true"],
 [data-fbfo-seen-hidden="true"],
@@ -375,8 +375,9 @@ div[id^="mount_0_0"] > div > div > div {
   transform: translateY(-50%) translateX(4px);
   padding: 6px 10px;
   border-radius: 8px;
-  background: rgba(11, 11, 11, 0.86);
+  background: rgba(11, 11, 11, 0.88);
   color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;

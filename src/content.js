@@ -5,7 +5,6 @@
     globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
-  const MESSAGE_RESUME_FOLIO = 'RESUME_FOLIO';
   const MESSAGE_CLOSE_TAB = 'CLOSE_ACTIVE_TAB';
   const TAB_PAUSED_KEY = 'fbfo_tab_paused';
   const MUTATION_SCAN_DELAY_MS = 150;
@@ -432,16 +431,7 @@
   });
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (!message) return false;
-    if (message.type === MESSAGE_RESUME_FOLIO) {
-      setTabPaused(false);
-      settings[RULES.STORAGE_KEYS.ENABLED] = true;
-      settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
-      applyState();
-      sendResponse({ ok: true });
-      return false;
-    }
-    if (message.type !== MESSAGE_GET_STATUS) return false;
+    if (!message || message.type !== MESSAGE_GET_STATUS) return false;
 
     sendResponse({
       isFriendsFeed: FEED_URL.isFolioFeedUrl(window.location.href),

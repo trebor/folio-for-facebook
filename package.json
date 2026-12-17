@@ -1,6 +1,6 @@
 {
   "name": "folio-for-facebook",
-  "version": "0.14.6",
+  "version": "1.0.0",
   "license": "MIT",
   "private": true,
   "description": "A calmer, one-post-at-a-time reader for Facebook.",
