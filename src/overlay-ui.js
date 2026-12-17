@@ -7,6 +7,10 @@ const HELP_MODAL_ID = 'fbfo-help-modal';
 const RESET_CONFIRM_MS = 3000;
 
 const ICONS = {
+  arrowLeft:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/></svg>',
+  arrowRight:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>',
   bookmark:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 19.5l-5-3.5-5 3.5V5.5a1.5 1.5 0 0 1 1.5-1.5h7a1.5 1.5 0 0 1 1.5 1.5z"/></svg>',
   eye:
@@ -119,9 +123,13 @@ function createOverlayUi(handlers) {
         '    </span>',
         '    <span class="fbfo-seen-dot" data-fbfo-seen-badge="true" data-fbfo-seen="false" data-fbfo-tooltip="Unseen"></span>',
         '  </span>',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" data-fbfo-tooltip="Keep this post unseen. Shortcut: U" aria-label="Keep this post unseen. Shortcut: U">${ICONS.bookmark}</button>`,
+        '</div>',
+        '<div class="fbfo-bar-section" data-fbfo-nav-actions="true">',
+        `  <button type="button" class="fbfo-btn fbfo-btn-nav-prev" data-fbfo-action="prev" data-fbfo-tooltip="Previous post. Shortcut: \u2190" aria-label="Previous post. Shortcut: Left arrow">${ICONS.arrowLeft}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-nav-next" data-fbfo-action="next" data-fbfo-tooltip="Next post. Shortcut: \u2192 or Space" aria-label="Next post. Shortcut: Right arrow or Space">${ICONS.arrowRight}</button>`,
         '</div>',
         '<div class="fbfo-bar-section">',
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" data-fbfo-tooltip="Keep this post unseen. Shortcut: U" aria-label="Keep this post unseen. Shortcut: U">${ICONS.bookmark}</button>`,
         `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" data-fbfo-tooltip="Hiding seen posts. Click or press H to show all" aria-label="Hiding seen posts. Click or press H to show all">${ICONS.eyeOff}</button>`,
         `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" data-fbfo-tooltip="Clear seen posts" aria-label="Clear seen posts">${ICONS.reset}</button>`,
         '</div>',
@@ -136,7 +144,13 @@ function createOverlayUi(handlers) {
         if (!btn) return;
         btn.blur();
         const action = btn.getAttribute('data-fbfo-action');
-        if (action === 'keep-unseen') {
+        if (action === 'prev') {
+          disarmReset();
+          if (typeof handlers.onPrev === 'function') handlers.onPrev();
+        } else if (action === 'next') {
+          disarmReset();
+          if (typeof handlers.onNext === 'function') handlers.onNext();
+        } else if (action === 'keep-unseen') {
           disarmReset();
           handlers.onKeepUnseen();
         } else if (action === 'toggle-hide-seen') {
@@ -240,6 +254,9 @@ function createOverlayUi(handlers) {
     ensureBar();
 
     const navGroup = barEl.querySelector('[data-fbfo-nav-group]');
+    const navActions = barEl.querySelector('[data-fbfo-nav-actions]');
+    const prevBtn = barEl.querySelector('[data-fbfo-action="prev"]');
+    const nextBtn = barEl.querySelector('[data-fbfo-action="next"]');
     const counterEl = barEl.querySelector('[data-fbfo-counter]');
     const counterCurEl = barEl.querySelector('[data-fbfo-counter-cur]');
     const counterTotEl = barEl.querySelector('[data-fbfo-counter-tot]');
@@ -280,6 +297,7 @@ function createOverlayUi(handlers) {
     }
 
     if (navGroup) navGroup.hidden = !vm.singlePostMode;
+    if (navActions) navActions.hidden = !vm.singlePostMode;
     if (keepUnseenBtn) {
       keepUnseenBtn.hidden = !vm.singlePostMode;
       keepUnseenBtn.disabled = !vm.activeHasId;
@@ -291,6 +309,15 @@ function createOverlayUi(handlers) {
     }
 
     if (!vm.singlePostMode) return;
+
+    if (prevBtn) {
+      prevBtn.disabled = Boolean(vm.pendingAdvance || !vm.canGoPrev);
+    }
+    if (nextBtn) {
+      nextBtn.disabled = Boolean(
+        vm.pendingAdvance || vm.atEndCard || vm.totalEligible === 0,
+      );
+    }
 
     if (counterEl && counterCurEl && counterTotEl) {
       if (vm.pendingAdvance) {

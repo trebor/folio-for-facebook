@@ -26,7 +26,7 @@ const LAST_POST_IDS_KEY = 'fbfo_last_active_post_ids';
 const HYDRATION_TIMEOUT_MS = 700;
 const BOOT_LOAD_TIMEOUT_MS = 2200;
 const INITIAL_CHECK_TIMEOUT_MS = 1800;
-const LOAD_MORE_TIMEOUT_MS = 10000;
+const LOAD_MORE_TIMEOUT_MS = 4000;
 
 /**
  * Maps a KeyboardEvent key/code to a Folio action name, or null if unhandled.
@@ -626,7 +626,7 @@ function createSinglePostController(callbacks) {
     }
   }
 
-  function loadMoreFromEndCard() {
+  function loadMoreFromEndCard(isAuto = false) {
     refreshPostsFromDom();
     const entries = buildEntries(currentPosts);
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
@@ -657,7 +657,7 @@ function createSinglePostController(callbacks) {
       if (!pendingAdvance) return;
       refreshPostsFromDom();
       pendingAdvance = false;
-      loadMoreTimedOut = true;
+      loadMoreTimedOut = !isAuto;
       render(currentPosts);
     }, LOAD_MORE_TIMEOUT_MS);
   }
@@ -702,9 +702,7 @@ function createSinglePostController(callbacks) {
     }
 
     atEndCard = true;
-    pendingAdvance = false;
-    loadMoreTimedOut = false;
-    render(currentPosts);
+    loadMoreFromEndCard(true);
   }
 
   function goPrev() {
@@ -738,6 +736,8 @@ function createSinglePostController(callbacks) {
   }
 
   const overlayUi = SPV_UI.createOverlayUi({
+    onPrev: goPrev,
+    onNext: goNext,
     onKeepUnseen: toggleKeepUnseen,
     onToggleHideSeen: () =>
       callbacks.onToggleHideSeen(!currentState.hideSeenPosts),
@@ -750,7 +750,7 @@ function createSinglePostController(callbacks) {
     onCloseTab: () => {
       if (typeof callbacks.onCloseTab === 'function') callbacks.onCloseTab();
     },
-    onLoadMore: loadMoreFromEndCard,
+    onLoadMore: () => loadMoreFromEndCard(false),
     onSkipPost: goNext,
   });
 
@@ -983,6 +983,7 @@ function createSinglePostController(callbacks) {
       seenCount,
       pendingAdvance: isOverlayCard && isBusyCard,
       atEndCard: isOverlayCard && !isBusyCard,
+      canGoPrev: isOverlayCard ? activeIdx !== -1 : activeEligiblePos > 0,
       activePos: activeEligiblePos,
       totalEligible: eligibleEntries.length,
       activeIsSeen: showEndCard ? false : Boolean(activeEntry && activeEntry.seen),
