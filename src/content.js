@@ -292,7 +292,16 @@
     const redirectToFriends = settings[RULES.STORAGE_KEYS.REDIRECT_TO_FRIENDS];
     const singlePostMode = settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE];
 
-    if (!enabled || isTabPaused() || !singlePostMode) {
+    if (!enabled) {
+      feedSessionActive = false;
+      pausedForModal = false;
+      stopObserver();
+      singlePostController.destroy();
+      launcher.hide();
+      return;
+    }
+
+    if (isTabPaused() || !singlePostMode) {
       feedSessionActive = false;
       pausedForModal = false;
       stopObserver();

@@ -53,8 +53,11 @@
    */
   function formatStatus(status) {
     if (!status) return 'Open Facebook to start reading';
-    if (!status.enabled || status.paused) {
+    if (!status.enabled) {
       return 'Off · using regular Facebook';
+    }
+    if (status.paused) {
+      return 'Paused · click the owl button to open';
     }
     if (!status.isFriendsFeed) return 'Click the owl button on Facebook to open Folio';
 
