@@ -25,7 +25,7 @@ const SINGLE_POST_BODY_CLASS = 'fbfo-single-post-mode';
 const LAST_POST_IDS_KEY = 'fbfo_last_active_post_ids';
 const HYDRATION_TIMEOUT_MS = 700;
 const INITIAL_CHECK_MIN_MS = 1500;
-const INITIAL_CHECK_TIMEOUT_MS = 2800;
+const INITIAL_CHECK_TIMEOUT_MS = 4500;
 const LOAD_MORE_TIMEOUT_MS = 10000;
 
 /**
@@ -832,12 +832,6 @@ function createSinglePostController(callbacks) {
       activePostEl = activeIdx !== -1 ? entries[activeIdx].el : null;
     }
 
-    if (activeIdx !== -1 && !initialCheckMinHold) {
-      initialSettled = true;
-      initialCheckInProgress = false;
-      clearInitialCheckTimer();
-    }
-
     if (activeIdx !== -1 && entries[activeIdx].postIds.length > 0) {
       lastActivePostIds = entries[activeIdx].postIds;
       writeSavedPostIds(lastActivePostIds);
@@ -870,6 +864,16 @@ function createSinglePostController(callbacks) {
     const activeIsBlank = Boolean(activePostEl && isPostVisuallyBlank(activePostEl));
     if (activePostEl && !activeIsBlank) {
       unloadedPostSet.delete(activePostEl);
+    }
+    if (
+      activeIdx !== -1 &&
+      !activeIsBlank &&
+      entries[activeIdx].postIds.length > 0 &&
+      !initialCheckMinHold
+    ) {
+      initialSettled = true;
+      initialCheckInProgress = false;
+      clearInitialCheckTimer();
     }
     const isUnloadedPost = Boolean(
       activePostEl && activeIsBlank && unloadedPostSet.has(activePostEl),
@@ -939,6 +943,8 @@ function createSinglePostController(callbacks) {
   function sync(posts, state) {
     const turningHideSeenOn =
       !currentState.hideSeenPosts && Boolean(state.hideSeenPosts);
+    const turningHideSeenOff =
+      Boolean(currentState.hideSeenPosts) && !state.hideSeenPosts;
     if (turningHideSeenOn) {
       sessionViewedSet = new WeakSet();
       atEndCard = false;
@@ -948,6 +954,10 @@ function createSinglePostController(callbacks) {
     currentPosts = posts;
     currentState = state;
     ensureKeyListener();
+    if (turningHideSeenOff && (atEndCard || activePostEl === null)) {
+      loadMoreFromEndCard();
+      return;
+    }
     render(posts);
   }
 
