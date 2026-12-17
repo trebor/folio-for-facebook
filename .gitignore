@@ -2,6 +2,7 @@
 sample-Facebook.html
 sample-Facebook_files/
 dist/
+store-assets/
 
 # OS & Node
 .DS_Store
