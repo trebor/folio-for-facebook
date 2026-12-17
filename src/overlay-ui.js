@@ -446,7 +446,11 @@ function createOverlayUi(handlers) {
     }
 
     if (!endCardEl.isConnected && document.body) {
-      document.body.appendChild(endCardEl);
+      if (barEl && barEl.parentNode === document.body) {
+        document.body.insertBefore(endCardEl, barEl);
+      } else {
+        document.body.appendChild(endCardEl);
+      }
     }
   }
 

@@ -177,7 +177,7 @@
   position: fixed;
   top: 66px;
   right: 16px;
-  z-index: 40;
+  z-index: 1;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -193,13 +193,39 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 11px;
   line-height: 1;
+  transition: opacity 0.12s ease;
+}
+
+body:has([role="dialog"]:not(#fbfo-help-modal)) .fbfo-bar,
+body:has([role="dialog"]:not(#fbfo-help-modal)) .fbfo-launcher,
+body:has([role="menu"]) .fbfo-bar,
+body:has([role="menu"]) .fbfo-launcher {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+.fbfo-single-post-mode body:has([role="dialog"]:not(#fbfo-help-modal), [role="menu"]) .fbfo-empty-notice,
+.fbfo-single-post-mode body:has([role="dialog"]:not(#fbfo-help-modal), [role="menu"]) [data-fbfo-active-post="true"] [data-fbfo-wide-card="true"],
+.fbfo-single-post-mode body:has([role="dialog"]:not(#fbfo-help-modal), [role="menu"]) [data-fbfo-active-post="true"]:not(:has([data-fbfo-wide-card="true"])) {
+  z-index: 0 !important;
+}
+
+.fbfo-single-post-mode [role="dialog"]:not(#fbfo-help-modal),
+.fbfo-single-post-mode [role="menu"],
+.fbfo-single-post-mode div:has(> [role="dialog"]:not(#fbfo-help-modal)),
+.fbfo-single-post-mode div:has(> div > [role="dialog"]:not(#fbfo-help-modal)),
+.fbfo-single-post-mode div:has(> div > div > [role="dialog"]:not(#fbfo-help-modal)),
+.fbfo-single-post-mode div:has(> [role="menu"]),
+.fbfo-single-post-mode div:has(> div > [role="menu"]) {
+  z-index: 20 !important;
 }
 
 .fbfo-launcher {
   position: fixed;
   top: 66px;
   right: 16px;
-  z-index: 40;
+  z-index: 1;
   width: 48px;
   height: 48px;
   padding: 4px;
@@ -369,7 +395,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 25;
+  z-index: 1;
   display: flex;
   align-items: flex-start;
   justify-content: center;
