@@ -382,11 +382,36 @@ test('resolveEndCardState covers loading, arrival, reading, checking for more, a
     activeIdx: 3,
     atEndCard: true,
     loadMoreTimedOut: true,
+    emptyCheckStreak: 1,
     checkedCount: 4,
     seenCount: 10,
   });
   assert.equal(timedOut.title, 'No more posts');
   assert.match(timedOut.subtitle, /nothing else for you/i);
+
+  const skinner = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 3,
+    atEndCard: true,
+    loadMoreTimedOut: true,
+    emptyCheckStreak: 3,
+    checkedCount: 4,
+    seenCount: 10,
+  });
+  assert.match(skinner.subtitle, /Skinner/i);
+
+  const clamped = resolveEndCardState({
+    ...base,
+    entriesCount: 4,
+    activeIdx: 3,
+    atEndCard: true,
+    loadMoreTimedOut: true,
+    emptyCheckStreak: 99,
+    checkedCount: 4,
+    seenCount: 10,
+  });
+  assert.match(clamped.subtitle, /out of jokes/i);
 
   const caughtUpAfterVisit = resolveEndCardState({
     ...base,

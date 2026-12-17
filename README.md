@@ -30,6 +30,7 @@ Click the Folio icon in the Chrome toolbar to adjust settings:
 A compact vertical pill in the top-right corner keeps reading controls within reach:
 
 - **Counter and status dot:** Shows your position in the current batch and whether the active post was already seen.
+- **Previous and Next arrows:** Step backward (`←`) or forward (`→`, coral button) through posts one at a time.
 - **Bookmark icon:** Keep this post unseen across visits. Shortcut: `U`.
 - **Eye icon:** Toggle hiding seen posts on or off. Shortcut: `H`.
 - **Clear icon:** Wipe all locally stored seen history. Click twice to confirm. Cannot be undone.
@@ -41,7 +42,7 @@ Navigation shortcuts:
 - `→` or `Space`: Next post
 - `←`: Previous post
 
-At the end of a batch, Folio shows a status card with **Close Tab** to step away or **Check for more posts** to fetch another batch. If Facebook leaves a post slot blank, Folio shows a numbered fallback card so your place in the feed stays intact.
+When you advance past the last loaded post, Folio automatically checks Facebook for more and jumps straight to the next post if more arrive. When nothing else is available, Folio shows a status card with **Close Tab** to step away or **Check for more posts** to try again. If Facebook leaves a post slot blank, Folio shows a numbered fallback card so your place in the feed stays intact.
 
 ## Development and packaging
 

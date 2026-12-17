@@ -186,33 +186,42 @@ function createOverlayUi(handlers) {
     }
 
     if (!helpModalEl) {
+      const helpContent = globalThis.FBFO && globalThis.FBFO.HELP_CONTENT;
+      const title = helpContent ? helpContent.title : 'Folio for Facebook';
+      const tagline = helpContent
+        ? helpContent.tagline
+        : 'A calmer, one-post-at-a-time reader for Facebook.';
+      const bulletsHtml = helpContent
+        ? helpContent.renderBulletsHtml('fbfo-help-list')
+        : '';
+      const shortcutsTitle = helpContent
+        ? helpContent.shortcutsTitle
+        : 'Keyboard shortcuts';
+      const shortcutsHtml = helpContent
+        ? helpContent.renderShortcutsHtml({
+            gridClass: 'fbfo-help-keys',
+            rowClass: 'fbfo-help-key-row',
+            kbdClass: 'fbfo-kbd',
+          })
+        : '';
+
       helpModalEl = document.createElement('div');
       helpModalEl.id = HELP_MODAL_ID;
       helpModalEl.className = 'fbfo-help-backdrop';
       helpModalEl.setAttribute('role', 'dialog');
-      helpModalEl.setAttribute('aria-label', 'About Folio for Facebook');
+      helpModalEl.setAttribute('aria-label', `About ${title}`);
       helpModalEl.innerHTML = [
         '<div class="fbfo-help-card">',
         '  <div class="fbfo-help-header">',
         '    <div>',
-        '      <h2 class="fbfo-help-title">Folio for Facebook</h2>',
-        '      <p class="fbfo-help-tagline">A calmer, one-post-at-a-time reader for Facebook.</p>',
+        `      <h2 class="fbfo-help-title">${title}</h2>`,
+        `      <p class="fbfo-help-tagline">${tagline}</p>`,
         '    </div>',
         '    <button type="button" class="fbfo-help-close" data-fbfo-help-close="true" aria-label="Close help">&times;</button>',
         '  </div>',
-        '  <ul class="fbfo-help-list">',
-        '    <li><strong>One post at a time:</strong> Replaces endless scroll with a focused view of your chosen feed.</li>',
-        '    <li><strong>Local seen tracking:</strong> Remembers viewed posts on your device so future visits skip them. Posts from this visit stay navigable with Back and Forward.</li>',
-        '    <li><strong>Mindful finish:</strong> Ends each batch cleanly so you can close the tab or check for more.</li>',
-        '  </ul>',
-        '  <p class="fbfo-help-section-title">Keyboard shortcuts</p>',
-        '  <div class="fbfo-help-keys">',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">\u2192</kbd><kbd class="fbfo-kbd">Space</kbd> Next post</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">\u2190</kbd> Previous post</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">U</kbd> Keep unseen</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">H</kbd> Hide / show seen</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">F</kbd> Exit Folio</span>',
-        '  </div>',
+        bulletsHtml,
+        `  <p class="fbfo-help-section-title">${shortcutsTitle}</p>`,
+        shortcutsHtml,
         '</div>',
       ].join('');
 

@@ -519,6 +519,7 @@ div[id^="mount_0_0"] > div > div > div {
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--primary-text, #1c1e21);
+  text-wrap: balance;
 }
 
 .fbfo-spinner {
@@ -538,10 +539,12 @@ div[id^="mount_0_0"] > div > div > div {
 }
 
 .fbfo-end-subtitle {
-  margin: 0 0 24px 0;
+  max-width: 34ch;
+  margin: 0 auto 24px auto;
   font-size: 14px;
   line-height: 1.5;
   color: var(--secondary-text, #65676b);
+  text-wrap: balance;
 }
 
 .fbfo-empty-notice [hidden] {

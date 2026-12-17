@@ -28,6 +28,17 @@ const BOOT_LOAD_TIMEOUT_MS = 2200;
 const INITIAL_CHECK_TIMEOUT_MS = 1800;
 const LOAD_MORE_TIMEOUT_MS = 4000;
 
+const EMPTY_CHECK_MESSAGES = [
+  'Facebook has nothing else for you now.',
+  'Still nothing. Pulling the lever will not make your friends post faster.',
+  'Nothing yet. B.F. Skinner is taking notes.',
+  'Still empty. You are officially a lab rat now.',
+  'No dopamine pellets left in the hopper.',
+  'Your friends are outside living their lives. You should try it.',
+  'Zero posts. Close the tab and go touch grass.',
+  'Still zero. I am out of jokes and Facebook is out of posts.',
+];
+
 /**
  * Maps a KeyboardEvent key/code to a Folio action name, or null if unhandled.
  * Destructive actions (Reset seen, Close tab) intentionally have no hotkey.
@@ -265,6 +276,7 @@ function formatFeedLabel(feedFilter) {
  *   isUnloadedPost: boolean,
  *   pendingAdvance: boolean,
  *   loadMoreTimedOut: boolean,
+ *   emptyCheckStreak?: number,
  *   checkedCount: number,
  *   seenCount: number,
  * }} state
@@ -284,6 +296,7 @@ function resolveEndCardState(state) {
     isUnloadedPost,
     pendingAdvance,
     loadMoreTimedOut,
+    emptyCheckStreak = 0,
     checkedCount,
     seenCount,
   } = state;
@@ -349,6 +362,10 @@ function resolveEndCardState(state) {
   }
 
   if (loadMoreTimedOut) {
+    const msgIdx = Math.min(
+      Math.max(0, (emptyCheckStreak || 1) - 1),
+      EMPTY_CHECK_MESSAGES.length - 1,
+    );
     return {
       show: true,
       checking: false,
@@ -356,7 +373,7 @@ function resolveEndCardState(state) {
       unloadedPost: false,
       feedLabel,
       title: 'No more posts',
-      subtitle: 'Facebook has nothing else for you now.',
+      subtitle: EMPTY_CHECK_MESSAGES[msgIdx],
       hint,
     };
   }
@@ -443,6 +460,7 @@ function createSinglePostController(callbacks) {
   let initialCheckInProgress = false;
   let pendingAdvance = false;
   let loadMoreTimedOut = false;
+  let emptyCheckStreak = 0;
   let hydrationTimer = null;
   let hydrationWatchedEl = null;
   let bootLoadTimer = null;
@@ -640,6 +658,7 @@ function createSinglePostController(callbacks) {
       atEndCard = false;
       pendingAdvance = false;
       loadMoreTimedOut = false;
+      emptyCheckStreak = 0;
       clearLoadMoreTimer();
       render(currentPosts);
       scrollToActivePost();
@@ -658,6 +677,9 @@ function createSinglePostController(callbacks) {
       refreshPostsFromDom();
       pendingAdvance = false;
       loadMoreTimedOut = !isAuto;
+      if (!isAuto) {
+        emptyCheckStreak += 1;
+      }
       render(currentPosts);
     }, LOAD_MORE_TIMEOUT_MS);
   }
@@ -860,6 +882,7 @@ function createSinglePostController(callbacks) {
         atEndCard = false;
         pendingAdvance = false;
         loadMoreTimedOut = false;
+        emptyCheckStreak = 0;
         clearLoadMoreTimer();
         scrollToActivePost();
       }
@@ -871,6 +894,7 @@ function createSinglePostController(callbacks) {
         atEndCard = false;
         pendingAdvance = false;
         loadMoreTimedOut = false;
+        emptyCheckStreak = 0;
         clearLoadMoreTimer();
         scrollToActivePost();
       }
@@ -969,6 +993,7 @@ function createSinglePostController(callbacks) {
       isUnloadedPost,
       pendingAdvance,
       loadMoreTimedOut,
+      emptyCheckStreak,
       checkedCount: sessionViewedIds.size,
       seenCount,
     });
@@ -1063,6 +1088,7 @@ function createSinglePostController(callbacks) {
     initialCheckInProgress = false;
     pendingAdvance = false;
     loadMoreTimedOut = false;
+    emptyCheckStreak = 0;
     currentPosts = [];
   }
 

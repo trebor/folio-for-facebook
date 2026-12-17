@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Folio for Facebook",
-  "version": "0.14.3",
+  "version": "0.14.6",
   "description": "A calmer, one-post-at-a-time reader for Facebook with keyboard navigation and local seen-post tracking.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": [
@@ -48,6 +48,7 @@
         "src/feed-url.js",
         "src/post-id.js",
         "src/card-layout.js",
+        "src/help-content.js",
         "src/overlay-ui.js",
         "src/single-post-view.js",
         "src/content.js"

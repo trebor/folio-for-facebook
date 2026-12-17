@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { RULES } = globalThis.FBFO;
+  const { RULES, HELP_CONTENT } = globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
 
@@ -123,6 +123,13 @@
   }
 
   if (toggleHelpBtn && helpPanel) {
+    if (HELP_CONTENT) {
+      helpPanel.innerHTML = [
+        `<p class="help-intro">${HELP_CONTENT.tagline}</p>`,
+        HELP_CONTENT.renderBulletsHtml('help-list'),
+        HELP_CONTENT.renderShortcutsHtml({ gridClass: 'help-keys', compact: true }),
+      ].join('');
+    }
     toggleHelpBtn.addEventListener('click', () => {
       const nextOpen = helpPanel.hidden;
       helpPanel.hidden = !nextOpen;
