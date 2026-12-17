@@ -1,7 +1,8 @@
-<h1>
-  <img src="icons/icon128.png" alt="Folio for Facebook" width="40" height="40" valign="middle" />
-  Folio for Facebook
-</h1>
+<p align="center">
+  <img src="icons/icon128.png" alt="Folio for Facebook" width="84" height="84" />
+</p>
+
+<h1 align="center">Folio for Facebook</h1>
 
 A Chrome extension for a calmer, more mindful check-in on Facebook. Folio opens your chosen chronological Facebook feed one post at a time in a full-bleed two-column reader, tracks seen posts locally on your device, and ends each batch cleanly so you can step away.
 
