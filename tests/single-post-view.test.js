@@ -201,7 +201,6 @@ test('resolveHotkeyAction maps conflict-free keys and respects singlePostMode an
   assert.equal(resolveHotkeyAction({ key: 'ArrowLeft' }, true), 'prev');
   assert.equal(resolveHotkeyAction({ key: 'u' }, true), 'keep-unseen');
   assert.equal(resolveHotkeyAction({ key: 'h' }, true), 'toggle-hide-seen');
-  assert.equal(resolveHotkeyAction({ key: 'b' }, true), 'toggle-sidebar');
   assert.equal(resolveHotkeyAction({ key: 'f' }, true), 'toggle-mode');
 
   assert.equal(resolveHotkeyAction({ key: 'f' }, false), 'toggle-mode');

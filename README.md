@@ -14,8 +14,8 @@ Chrome extension (Manifest V3) for a calmer, more mindful check-in on Facebook. 
 - **Enable on Friends feed**: turns the extension on or off.
 - **Redirect Home to Friends feed**: sends `facebook.com/` straight to the Friends feed when enabled. Explicit filter views like `/?filter=groups` stay untouched.
 - **Single-post view (`←` / `→` / `Space`)**: shows one post at a time with a two-column full-bleed layout on landscape screens and a compact vertical icon pill in the top-right corner.
-- **Hide seen posts**: hides posts seen in previous visits while keeping posts viewed during the current visit navigable with Back and Forward. Use the bookmark icon (**Keep unseen**) to keep an individual post unread across refreshes, or the reset icon (**Reset seen**) to clear all history.
-- **Collapse Feeds sidebar**: hides the static left Feeds navigation column on the Friends feed.
+- **Hide seen posts**: hides posts seen in previous visits while keeping posts viewed during the current visit navigable with Back and Forward. Use the bookmark icon (**Keep unseen**, `U`) to keep an individual post unread across refreshes, or the reset icon (**Reset seen**) to clear all history.
+- **Power / Exit Folio (`F`)**: restores normal Facebook (including the Feeds sidebar and Home navigation) and collapses the pill to a single `48px` owl button so you can jump back into Folio from any Facebook page.
 - **All caught up**: at the end of loaded posts, choose **Done for now** to close the tab or **Load more posts** to fetch another batch.
 
 ## Tests & Chrome Web Store packaging

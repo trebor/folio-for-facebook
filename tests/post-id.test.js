@@ -42,14 +42,23 @@ function makeEl(tag, attrs = {}, children = []) {
         if (sel === 'a[href]') {
           return candidate.tagName === 'A' && candidate.getAttribute('href') !== null;
         }
+        if (sel === 'img[src]') {
+          return candidate.tagName === 'IMG' && candidate.getAttribute('src') !== null;
+        }
         if (sel === 'span[dir="auto"]') {
           return (
             candidate.tagName === 'SPAN' &&
             candidate.getAttribute('dir') === 'auto'
           );
         }
+        const roleMatch = sel.match(/^\[data-ad-rendering-role="([^"]+)"\]$/);
+        if (roleMatch) {
+          return candidate.getAttribute('data-ad-rendering-role') === roleMatch[1];
+        }
         if (sel === 'img') return candidate.tagName === 'IMG';
         if (sel === 'video') return candidate.tagName === 'VIDEO';
+        if (sel === 'iframe') return candidate.tagName === 'IFRAME';
+        if (sel === 'canvas') return candidate.tagName === 'CANVAS';
         return false;
       }
 
@@ -88,12 +97,18 @@ test('isVirtualizedPost detects data-virtualized placeholders and empty containe
   assert.equal(isVirtualizedPost(hydrated), false);
 });
 
-test('canonicalizePermalink strips tracking params and normalizes Facebook post URLs', () => {
+test('canonicalizePermalink keeps permanent numeric IDs and ignores ephemeral pfbid tokens', () => {
   assert.equal(
     canonicalizePermalink(
-      'https://www.facebook.com/manuel.perry1/posts/pfbid03476?__cft__[0]=abc&__tn__=xyz',
+      'https://www.facebook.com/manuel.perry1/posts/pfbid03476?__cft__[0]=abc',
     ),
-    'post:manuel.perry1/pfbid03476',
+    null,
+  );
+  assert.equal(
+    canonicalizePermalink(
+      'https://www.facebook.com/manuel.perry1/posts/10234567890?__tn__=R',
+    ),
+    'post:manuel.perry1/10234567890',
   );
   assert.equal(
     canonicalizePermalink(
@@ -121,28 +136,27 @@ test('canonicalizePermalink strips tracking params and normalizes Facebook post 
   );
 });
 
-test('extractPostId prefers permalink and falls back to stable author+text fingerprint', () => {
-  const withPermalink = makeEl('div', {}, [
-    makeEl('a', { href: 'https://www.facebook.com/alex/posts/pfbid999?__tn__=R' }, ['2h']),
-    makeEl('span', { dir: 'auto' }, ['Great hike today']),
-  ]);
-  assert.equal(extractPostId(withPermalink), 'post:alex/pfbid999');
-
-  const withoutPermalinkA = makeEl('div', {}, [
-    makeEl('a', { href: 'https://www.facebook.com/alex.rivera?__tn__=C' }, ['Alex Rivera']),
-    makeEl('span', { dir: 'auto' }, ['5m']),
-    makeEl('span', { dir: 'auto' }, ['Great hike today in Yosemite']),
-  ]);
-  const withoutPermalinkB = makeEl('div', {}, [
-    makeEl('a', { href: 'https://www.facebook.com/alex.rivera?__tn__=DIFF' }, ['Alex Rivera']),
-    makeEl('span', { dir: 'auto' }, ['2h']),
-    makeEl('span', { dir: 'auto' }, ['Great hike today in Yosemite']),
+test('extractPostId stays stable when pfbid, relative timestamps, comment counts, and CDN tokens change', () => {
+  const visit1 = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera/posts/pfbid0AAA111' }, ['3 hours ago']),
+    makeEl('span', { dir: 'auto' }, ['3 hours ago']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, ['Great hike today in Yosemite']),
+    makeEl('img', { src: 'https://scontent-sjc3-1.xx.fbcdn.net/v/t39/474492858_10233774453172809_5386139278044927557_n.jpg?oh=TOKEN1' }),
+    makeEl('span', { dir: 'auto' }, ['2 comments']),
   ]);
 
-  const idA = extractPostId(withoutPermalinkA);
-  const idB = extractPostId(withoutPermalinkB);
-  assert.ok(idA && idA.startsWith('fp:alex.rivera:'));
-  assert.equal(idA, idB);
+  const visit2 = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/alex.rivera/posts/pfbid0ZZZ999' }, ['16 hours ago']),
+    makeEl('span', { dir: 'auto' }, ['Yesterday at 4:12 PM']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, ['Great hike today in Yosemite']),
+    makeEl('img', { src: 'https://scontent-sjc6-1.xx.fbcdn.net/v/t39/474492858_10233774453172809_5386139278044927557_n.jpg?oh=TOKEN2' }),
+    makeEl('span', { dir: 'auto' }, ['14 comments']),
+  ]);
+
+  const id1 = extractPostId(visit1);
+  const id2 = extractPostId(visit2);
+  assert.ok(id1 && id1.startsWith('fp:alex.rivera:'));
+  assert.equal(id1, id2);
 });
 
 test('extractPostId returns null for virtualized placeholders', () => {
@@ -152,7 +166,7 @@ test('extractPostId returns null for virtualized placeholders', () => {
   assert.equal(extractPostId(placeholder), null);
 });
 
-test('markSeenInMap records entries and prunes oldest past maxEntries', () => {
+test('markSeenInMap records entries, prunes oldest past maxEntries, and unmarkSeenInMap removes one', () => {
   let map = {};
   map = markSeenInMap(map, 'p1', 100, 2);
   map = markSeenInMap(map, 'p2', 200, 2);

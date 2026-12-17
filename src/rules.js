@@ -22,7 +22,6 @@ const STORAGE_KEYS = {
   REDIRECT_TO_FRIENDS: 'redirectToFriends',
   SINGLE_POST_MODE: 'singlePostMode',
   HIDE_SEEN_POSTS: 'hideSeenPosts',
-  HIDE_FEEDS_SIDEBAR: 'hideFeedsSidebar',
 };
 
 const LOCAL_STORAGE_KEYS = {
@@ -34,7 +33,6 @@ const DEFAULT_SETTINGS = {
   [STORAGE_KEYS.REDIRECT_TO_FRIENDS]: true,
   [STORAGE_KEYS.SINGLE_POST_MODE]: true,
   [STORAGE_KEYS.HIDE_SEEN_POSTS]: true,
-  [STORAGE_KEYS.HIDE_FEEDS_SIDEBAR]: true,
 };
 
 const MAX_SEEN_POSTS = 10000;

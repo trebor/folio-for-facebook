@@ -75,11 +75,11 @@ body {
 }
 
 .help-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -234,11 +234,11 @@ body {
 }
 
 .row-icon svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -369,18 +369,26 @@ body {
 }
 
 .secondary-btn svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .secondary-btn:hover:not(:disabled) {
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: rgba(217, 48, 37, 0.1);
+  border-color: rgba(217, 48, 37, 0.35);
+  color: #d93025;
+}
+
+.secondary-btn.is-armed,
+.secondary-btn.is-armed:hover:not(:disabled) {
+  background: #d93025;
+  border-color: #d93025;
+  color: #ffffff;
 }
 
 .secondary-btn:disabled {

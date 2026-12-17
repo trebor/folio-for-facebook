@@ -6,7 +6,7 @@ Folio for Facebook does not collect, transmit, sell, or share any personal data.
 
 ## Data stored locally in your browser
 
-- **Extension settings** (`chrome.storage.sync`): stores your preferences (enabled state, redirect to Friends feed, single-post view, hide seen posts, and collapsed Feeds sidebar) so Chrome can keep them consistent across your signed-in browsers.
+- **Extension settings** (`chrome.storage.sync`): stores your preferences (enabled state, redirect to Friends feed, single-post view, and hide seen posts) so Chrome can keep them consistent across your signed-in browsers.
 - **Seen post identifiers** (`chrome.storage.local`): stores anonymized post identifiers (canonical Facebook post paths or one-way hashes) locally on your device so previously viewed posts can be hidden on future visits. You can clear this list at any time using **Reset seen** in the extension dock or popup.
 
 ## Network access and third parties

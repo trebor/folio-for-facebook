@@ -23,6 +23,8 @@ const SPV_UI =
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const SINGLE_POST_BODY_CLASS = 'fbfo-single-post-mode';
 const HYDRATION_TIMEOUT_MS = 700;
+const INITIAL_CHECK_MIN_MS = 1500;
+const INITIAL_CHECK_TIMEOUT_MS = 2800;
 const LOAD_MORE_TIMEOUT_MS = 10000;
 
 /**
@@ -40,7 +42,6 @@ function resolveHotkeyAction(event, singlePostMode) {
   const lower = String(event.key || '').toLowerCase();
   if (lower === 'f') return 'toggle-mode';
   if (lower === 'h') return 'toggle-hide-seen';
-  if (lower === 'b') return 'toggle-sidebar';
 
   if (!singlePostMode) return null;
 
@@ -144,16 +145,20 @@ function createSinglePostController(callbacks) {
   let keptUnseenIds = new Set();
   let lastDirection = 1;
   let atEndCard = false;
+  let initialSettled = false;
+  let initialCheckInProgress = false;
+  let initialCheckMinHold = false;
   let pendingAdvance = false;
   let loadMoreTimedOut = false;
   let hydrationTimer = null;
+  let initialCheckTimer = null;
+  let initialCheckMinTimer = null;
   let loadMoreTimer = null;
   let currentPosts = [];
   let keyListenerAttached = false;
   let currentState = {
     singlePostMode: true,
     hideSeenPosts: true,
-    hideFeedsSidebar: true,
     seenMap: {},
   };
 
@@ -169,6 +174,40 @@ function createSinglePostController(callbacks) {
       window.clearTimeout(loadMoreTimer);
       loadMoreTimer = null;
     }
+  }
+
+  function clearInitialCheckTimer() {
+    if (initialCheckTimer !== null) {
+      window.clearTimeout(initialCheckTimer);
+      initialCheckTimer = null;
+    }
+    if (initialCheckMinTimer !== null) {
+      window.clearTimeout(initialCheckMinTimer);
+      initialCheckMinTimer = null;
+    }
+  }
+
+  function startInitialCheck() {
+    if (initialCheckInProgress || initialSettled) return;
+    initialCheckInProgress = true;
+    initialCheckMinHold = true;
+    pendingAdvance = true;
+    requestMorePosts();
+
+    initialCheckMinTimer = window.setTimeout(() => {
+      initialCheckMinTimer = null;
+      initialCheckMinHold = false;
+      render(currentPosts);
+    }, INITIAL_CHECK_MIN_MS);
+
+    initialCheckTimer = window.setTimeout(() => {
+      initialCheckTimer = null;
+      initialCheckInProgress = false;
+      initialCheckMinHold = false;
+      initialSettled = true;
+      pendingAdvance = false;
+      render(currentPosts);
+    }, INITIAL_CHECK_TIMEOUT_MS);
   }
 
   function getOrExtractPostId(post) {
@@ -379,8 +418,6 @@ function createSinglePostController(callbacks) {
       keptUnseenIds.clear();
       callbacks.onResetSeen();
     },
-    onToggleSidebar: () =>
-      callbacks.onToggleSidebar(!currentState.hideFeedsSidebar),
     onToggleMode: () =>
       callbacks.onToggleSinglePost(!currentState.singlePostMode),
     onCloseTab: () => {
@@ -420,8 +457,6 @@ function createSinglePostController(callbacks) {
     else if (action === 'keep-unseen') toggleKeepUnseen();
     else if (action === 'toggle-hide-seen') {
       callbacks.onToggleHideSeen(!currentState.hideSeenPosts);
-    } else if (action === 'toggle-sidebar') {
-      callbacks.onToggleSidebar(!currentState.hideFeedsSidebar);
     } else if (action === 'toggle-mode') {
       callbacks.onToggleSinglePost(!currentState.singlePostMode);
     }
@@ -444,18 +479,18 @@ function createSinglePostController(callbacks) {
     const seenCount = Object.keys(currentState.seenMap || {}).length;
 
     SPV_LAYOUT.syncFeedsSidebar(
-      Boolean(currentState.hideFeedsSidebar),
+      Boolean(currentState.singlePostMode),
       Boolean(currentState.singlePostMode),
     );
 
     if (!currentState.singlePostMode) {
       clearHydrationTimer();
+      clearInitialCheckTimer();
       clearLoadMoreTimer();
       document.documentElement.classList.remove(SINGLE_POST_BODY_CLASS);
       overlayUi.syncBar({
         singlePostMode: false,
         hideSeenPosts: currentState.hideSeenPosts,
-        hideFeedsSidebar: currentState.hideFeedsSidebar,
         seenCount,
         pendingAdvance: false,
         activePos: -1,
@@ -532,6 +567,12 @@ function createSinglePostController(callbacks) {
       activePostEl = activeIdx !== -1 ? entries[activeIdx].el : null;
     }
 
+    if (activeIdx !== -1 && !initialCheckMinHold) {
+      initialSettled = true;
+      initialCheckInProgress = false;
+      clearInitialCheckTimer();
+    }
+
     if (activeIdx !== -1 && entries[activeIdx].postId) {
       lastActivePostId = entries[activeIdx].postId;
       if (!entries[activeIdx].seen) {
@@ -561,15 +602,22 @@ function createSinglePostController(callbacks) {
     const activeEntry = activeIdx !== -1 ? entries[activeIdx] : null;
     const activePostId = activeEntry ? activeEntry.postId : null;
     const isKeptUnseen = Boolean(activePostId && keptUnseenIds.has(activePostId));
-    const showEndCard = atEndCard || (activeIdx === -1 && entries.length > 0);
+    const allLoadedSeen = activeIdx === -1 && entries.length > 0;
+    const isInitialChecking =
+      (initialCheckInProgress && initialCheckMinHold) ||
+      (allLoadedSeen && !atEndCard && !initialSettled && currentState.hideSeenPosts);
+    if (isInitialChecking && !initialCheckInProgress) {
+      startInitialCheck();
+    }
+
+    const showEndCard = isInitialChecking || atEndCard || allLoadedSeen;
 
     overlayUi.syncBar({
       singlePostMode: true,
       hideSeenPosts: currentState.hideSeenPosts,
-      hideFeedsSidebar: currentState.hideFeedsSidebar,
       seenCount,
-      pendingAdvance,
-      atEndCard: showEndCard,
+      pendingAdvance: pendingAdvance || isInitialChecking,
+      atEndCard: showEndCard && !isInitialChecking,
       activePos: activeEligiblePos,
       totalEligible: eligibleEntries.length,
       activeIsSeen: showEndCard ? false : Boolean(activeEntry && activeEntry.seen),
@@ -577,11 +625,21 @@ function createSinglePostController(callbacks) {
       isKeptUnseen: showEndCard ? false : isKeptUnseen,
     });
 
-    SPV_LAYOUT.syncLoadingPlaceholders(!pendingAdvance, true, posts);
+    SPV_LAYOUT.syncLoadingPlaceholders(
+      !(pendingAdvance || isInitialChecking),
+      true,
+      posts,
+    );
     SPV_LAYOUT.syncWideLayout(showEndCard ? null : activePostEl);
     watchHydration(showEndCard ? null : activePostEl);
 
-    if (showEndCard) {
+    if (isInitialChecking) {
+      overlayUi.syncEndCard(true, {
+        checking: true,
+        title: 'Checking for new posts\u2026',
+        subtitle: 'Skipping posts you\u2019ve already seen.',
+      });
+    } else if (showEndCard) {
       const hasMoreReady =
         activeIdx !== -1 && findNextEligibleIndex(entries, activeIdx) !== -1;
       const checkedCount = sessionViewedIds.size;
@@ -597,6 +655,8 @@ function createSinglePostController(callbacks) {
         subtitle = 'Every loaded post is already seen. Good time to step away.';
       }
       overlayUi.syncEndCard(true, {
+        checking: false,
+        title: 'You\u2019re all caught up',
         subtitle,
         loading: pendingAdvance,
         hasMoreReady,
@@ -625,6 +685,7 @@ function createSinglePostController(callbacks) {
 
   function destroy() {
     clearHydrationTimer();
+    clearInitialCheckTimer();
     clearLoadMoreTimer();
     removeKeyListener();
     document.documentElement.classList.remove(SINGLE_POST_BODY_CLASS);
@@ -655,6 +716,9 @@ function createSinglePostController(callbacks) {
     stuckVirtualizedSet = new WeakSet();
     keptUnseenIds.clear();
     atEndCard = false;
+    initialSettled = false;
+    initialCheckInProgress = false;
+    initialCheckMinHold = false;
     pendingAdvance = false;
     loadMoreTimedOut = false;
     currentPosts = [];

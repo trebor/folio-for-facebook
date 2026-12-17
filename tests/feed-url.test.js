@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {
   isFriendsFeedUrl,
   isHomeFeedUrl,
+  isPostOrMediaModalUrl,
   buildFriendsFeedUrl,
 } = require('../src/feed-url');
 
@@ -53,5 +54,32 @@ test('buildFriendsFeedUrl preserves Facebook host and falls back to www', () => 
   assert.equal(
     buildFriendsFeedUrl(),
     'https://www.facebook.com/?filter=friends&sk=h_chr',
+  );
+});
+
+test('isPostOrMediaModalUrl matches post/photo/video modals and rejects profiles and settings', () => {
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/alex/posts/pfbid123'),
+    true,
+  );
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/photo/?fbid=12345'),
+    true,
+  );
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/reel/98765'),
+    true,
+  );
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/alex.rivera'),
+    false,
+  );
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/profile.php?id=12345'),
+    false,
+  );
+  assert.equal(
+    isPostOrMediaModalUrl('https://www.facebook.com/settings'),
+    false,
   );
 });

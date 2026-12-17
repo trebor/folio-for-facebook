@@ -76,9 +76,35 @@ function buildFriendsFeedUrl(currentUrlString) {
   return `${origin}/?${params.toString()}`;
 }
 
+const MODAL_PATH_RE =
+  /^\/(?:[^/]+\/(?:posts|videos)\/|groups\/[^/]+\/(?:posts|permalink)\/|permalink\.php|story\.php|photo(?:\.php)?|watch|reel\/|events\/)/i;
+
+/**
+ * Returns true when a Facebook URL is a post, photo, video, reel, or event
+ * detail URL that Facebook commonly opens as a modal dialog over the feed
+ * (as opposed to navigating to a profile, Settings, Groups list, etc.).
+ * @param {string} urlString
+ * @returns {boolean}
+ */
+function isPostOrMediaModalUrl(urlString) {
+  const url = parseUrl(urlString);
+  if (!url) return false;
+  if (!FEED_URL_RULES.FACEBOOK_HOSTS.has(url.hostname)) return false;
+
+  if (MODAL_PATH_RE.test(url.pathname)) return true;
+
+  if (FEED_URL_RULES.HOME_PATHS.has(url.pathname)) {
+    return FEED_URL_RULES.NON_HOME_QUERY_PARAMS.some((param) =>
+      url.searchParams.has(param),
+    );
+  }
+  return false;
+}
+
 const FEED_URL = {
   isFriendsFeedUrl,
   isHomeFeedUrl,
+  isPostOrMediaModalUrl,
   buildFriendsFeedUrl,
 };
 

@@ -169,20 +169,61 @@
   line-height: 1;
 }
 
+.fbfo-launcher {
+  position: fixed;
+  top: 66px;
+  right: 16px;
+  z-index: 40;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border: 1px solid var(--divider, #dadde1);
+  border-radius: 50%;
+  background: var(--card-background, #ffffff);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.fbfo-launcher:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.fbfo-launcher img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: block;
+  pointer-events: none;
+}
+
 .fbfo-bar-group {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 2px 2px 6px 2px;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 0 6px 0;
   border-bottom: 1px solid var(--divider, #dadde1);
 }
 
-.fbfo-bar-controls {
+.fbfo-bar-section {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  width: 100%;
+  padding: 2px 0 6px 0;
+  border-bottom: 1px solid var(--divider, #dadde1);
+}
+
+.fbfo-bar-section-last {
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .fbfo-btn {
@@ -203,11 +244,11 @@
 }
 
 .fbfo-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -215,6 +256,23 @@
 .fbfo-btn:hover:not(:disabled) {
   background: var(--secondary-button-background, #e4e6eb);
   color: var(--primary-text, #1c1e21);
+}
+
+.fbfo-btn-power:hover:not(:disabled) {
+  background: rgba(226, 91, 61, 0.14);
+  color: #e25b3d;
+}
+
+.fbfo-btn-danger:hover:not(:disabled) {
+  background: rgba(217, 48, 37, 0.12);
+  color: #d93025;
+}
+
+.fbfo-btn-danger-armed,
+.fbfo-btn-danger-armed:hover:not(:disabled) {
+  background: #d93025;
+  border-color: #d93025;
+  color: #ffffff;
 }
 
 .fbfo-btn:disabled {
@@ -287,9 +345,9 @@
   bottom: 0;
   z-index: 25;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px;
+  padding: clamp(64px, 16vh, 170px) 24px 32px 24px;
   background: var(--web-wash, #f0f2f5);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -300,21 +358,47 @@
 
 .fbfo-end-card {
   width: 100%;
-  max-width: 400px;
-  padding: 32px 28px;
+  max-width: 410px;
+  padding: 36px 32px 30px 32px;
   text-align: center;
   background: var(--card-background, #ffffff);
   color: var(--primary-text, #1c1e21);
   border: 1px solid var(--divider, #dadde1);
-  border-radius: 16px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.09);
+}
+
+.fbfo-end-icon {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px auto;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(226, 91, 61, 0.22);
 }
 
 .fbfo-end-title {
   margin: 0 0 8px 0;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--primary-text, #1c1e21);
+}
+
+.fbfo-spinner {
+  width: 24px;
+  height: 24px;
+  margin: 0 auto 14px auto;
+  border: 2.5px solid var(--divider, #dadde1);
+  border-top-color: #e25b3d;
+  border-radius: 50%;
+  animation: fbfo-spin 0.8s linear infinite;
+}
+
+@keyframes fbfo-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .fbfo-end-subtitle {

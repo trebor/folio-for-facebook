@@ -4,6 +4,11 @@
   const { RULES, FEED_URL } = globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
+  const RESET_CONFIRM_MS = 3000;
+
+  let currentSeenCount = 0;
+  let resetArmed = false;
+  let resetArmTimer = null;
 
   const versionBadge = document.getElementById('version-badge');
   const statusText = document.getElementById('status-text');
@@ -14,7 +19,6 @@
   const toggleRedirect = document.getElementById('toggle-redirect');
   const toggleSinglePost = document.getElementById('toggle-single-post');
   const toggleHideSeen = document.getElementById('toggle-hide-seen');
-  const toggleHideSidebar = document.getElementById('toggle-hide-sidebar');
   const resetSeenBtn = document.getElementById('reset-seen-btn');
   const resetSeenLabel = document.getElementById('reset-seen-label');
   const openFriendsBtn = document.getElementById('open-friends-btn');
@@ -30,11 +34,26 @@
    */
   function formatStatus(status) {
     if (!status) return 'Open Facebook to start reading';
-    if (!status.enabled) return 'Paused';
+    if (!status.enabled) return 'Disabled';
+    if (status.paused) return 'Normal Facebook · click owl to resume';
     if (!status.isFriendsFeed) return 'Open Friends feed to activate';
 
     const noun = status.seenCount === 1 ? 'post' : 'posts';
     return `Active · ${status.seenCount} seen ${noun}`;
+  }
+
+  function disarmReset() {
+    if (resetArmTimer !== null) {
+      window.clearTimeout(resetArmTimer);
+      resetArmTimer = null;
+    }
+    resetArmed = false;
+    resetSeenBtn.classList.remove('is-armed');
+    resetSeenLabel.textContent =
+      currentSeenCount > 0
+        ? `Reset seen posts (${currentSeenCount})`
+        : 'Reset seen posts';
+    resetSeenBtn.disabled = currentSeenCount === 0;
   }
 
   /**
@@ -42,6 +61,11 @@
    * @param {number} count
    */
   function updateSeenButton(count) {
+    currentSeenCount = count;
+    if (resetArmed) {
+      if (count === 0) disarmReset();
+      return;
+    }
     resetSeenLabel.textContent =
       count > 0 ? `Reset seen posts (${count})` : 'Reset seen posts';
     resetSeenBtn.disabled = count === 0;
@@ -94,7 +118,6 @@
     toggleRedirect.disabled = disabled;
     toggleSinglePost.disabled = disabled;
     toggleHideSeen.disabled = disabled;
-    toggleHideSidebar.disabled = disabled;
   }
 
   chrome.storage.sync.get(RULES.DEFAULT_SETTINGS, (stored) => {
@@ -108,9 +131,6 @@
     );
     toggleHideSeen.checked = Boolean(
       settings[RULES.STORAGE_KEYS.HIDE_SEEN_POSTS],
-    );
-    toggleHideSidebar.checked = Boolean(
-      settings[RULES.STORAGE_KEYS.HIDE_FEEDS_SIDEBAR],
     );
     syncToggleStates();
     refreshStatus();
@@ -155,14 +175,16 @@
     );
   });
 
-  toggleHideSidebar.addEventListener('change', () => {
-    chrome.storage.sync.set(
-      { [RULES.STORAGE_KEYS.HIDE_FEEDS_SIDEBAR]: toggleHideSidebar.checked },
-      refreshStatus,
-    );
-  });
-
   resetSeenBtn.addEventListener('click', () => {
+    if (currentSeenCount === 0) return;
+    if (!resetArmed) {
+      resetArmed = true;
+      resetSeenBtn.classList.add('is-armed');
+      resetSeenLabel.textContent = `Click again to clear ${currentSeenCount} seen`;
+      resetArmTimer = window.setTimeout(disarmReset, RESET_CONFIRM_MS);
+      return;
+    }
+    disarmReset();
     chrome.storage.local.set(
       { [RULES.LOCAL_STORAGE_KEYS.SEEN_POSTS]: {} },
       () => {

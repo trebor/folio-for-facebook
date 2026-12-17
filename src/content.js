@@ -1,14 +1,15 @@
 'use strict';
 
 (() => {
-  const { RULES, FEED_URL, POST_ID, CARD_LAYOUT, SINGLE_POST_VIEW } =
+  const { RULES, FEED_URL, POST_ID, CARD_LAYOUT, OVERLAY_UI, SINGLE_POST_VIEW } =
     globalThis.FBFO;
 
   const MESSAGE_GET_STATUS = 'GET_STATUS';
   const MESSAGE_CLOSE_TAB = 'CLOSE_ACTIVE_TAB';
+  const TAB_PAUSED_KEY = 'fbfo_tab_paused';
   const MUTATION_SCAN_DELAY_MS = 150;
   const OWN_UI_SELECTOR =
-    '#fbfo-pager-bar, #fbfo-empty-notice, #fbfo-help-modal';
+    '#fbfo-pager-bar, #fbfo-launcher-btn, #fbfo-empty-notice, #fbfo-help-modal';
 
   let settings = { ...RULES.DEFAULT_SETTINGS };
   let seenMap = {};
@@ -19,6 +20,26 @@
   let lastUrl = window.location.href;
   let feedSessionActive = false;
   let pausedForModal = false;
+
+  function isTabPaused() {
+    try {
+      return window.sessionStorage.getItem(TAB_PAUSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function setTabPaused(paused) {
+    try {
+      if (paused) {
+        window.sessionStorage.setItem(TAB_PAUSED_KEY, '1');
+      } else {
+        window.sessionStorage.removeItem(TAB_PAUSED_KEY);
+      }
+    } catch {
+      // Ignore storage access errors in restricted contexts.
+    }
+  }
 
   /**
    * Collects feed post containers inside Facebook's main landmark, supporting
@@ -33,6 +54,21 @@
 
     return CARD_LAYOUT.discoverFeedPosts(root, RULES.POST_CONTAINER_SELECTORS);
   }
+
+  const launcher = OVERLAY_UI.createFolioLauncher(() => {
+    setTabPaused(false);
+    if (!settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE]) {
+      settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
+      chrome.storage.sync.set({
+        [RULES.STORAGE_KEYS.SINGLE_POST_MODE]: true,
+      });
+    }
+    if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
+      applyState();
+      return;
+    }
+    window.location.assign(FEED_URL.buildFriendsFeedUrl(window.location.href));
+  });
 
   const singlePostController = SINGLE_POST_VIEW.createSinglePostController({
     getPosts: getFeedPosts,
@@ -51,23 +87,22 @@
       });
     },
     onToggleSinglePost(enabled) {
-      settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = enabled;
+      if (!enabled) {
+        setTabPaused(true);
+        applyState();
+        return;
+      }
+      setTabPaused(false);
+      settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE] = true;
       chrome.storage.sync.set({
-        [RULES.STORAGE_KEYS.SINGLE_POST_MODE]: enabled,
+        [RULES.STORAGE_KEYS.SINGLE_POST_MODE]: true,
       });
-      scheduleScan();
+      applyState();
     },
     onToggleHideSeen(enabled) {
       settings[RULES.STORAGE_KEYS.HIDE_SEEN_POSTS] = enabled;
       chrome.storage.sync.set({
         [RULES.STORAGE_KEYS.HIDE_SEEN_POSTS]: enabled,
-      });
-      scheduleScan();
-    },
-    onToggleSidebar(hidden) {
-      settings[RULES.STORAGE_KEYS.HIDE_FEEDS_SIDEBAR] = hidden;
-      chrome.storage.sync.set({
-        [RULES.STORAGE_KEYS.HIDE_FEEDS_SIDEBAR]: hidden,
       });
       scheduleScan();
     },
@@ -84,17 +119,19 @@
   });
 
   /**
-   * Returns true when Facebook changed the URL (e.g. for a post/comments/photo
-   * modal) while keeping the Friends feed landmark mounted in the DOM underneath.
-   * Does not require `[role="dialog"]` to be mounted yet because Facebook updates
-   * `history.pushState` before React mounts the dialog portal.
+   * Returns true when Facebook opened a post/comments/photo modal URL while
+   * keeping the Friends feed landmark visibly mounted underneath.
+   * Navigating to a profile, Settings, Groups, etc. returns false so Folio
+   * immediately steps aside.
    * @returns {boolean}
    */
   function isModalOverlayOnFriendsFeed() {
     if (!feedSessionActive) return false;
+    if (!FEED_URL.isPostOrMediaModalUrl(window.location.href)) return false;
     const feedsMain = document.querySelector('[role="main"][aria-label="Feeds"]');
     if (!feedsMain || feedsMain.hidden) return false;
-    return true;
+    const rect = feedsMain.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
   }
 
   /**
@@ -103,14 +140,13 @@
   function scanFeed() {
     scanScheduled = false;
     if (!settings[RULES.STORAGE_KEYS.ENABLED]) return;
-    if (pausedForModal) return;
+    if (isTabPaused() || pausedForModal) return;
     if (!FEED_URL.isFriendsFeedUrl(window.location.href)) return;
 
     const posts = getFeedPosts();
     singlePostController.sync(posts, {
       singlePostMode: Boolean(settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE]),
       hideSeenPosts: Boolean(settings[RULES.STORAGE_KEYS.HIDE_SEEN_POSTS]),
-      hideFeedsSidebar: Boolean(settings[RULES.STORAGE_KEYS.HIDE_FEEDS_SIDEBAR]),
       seenMap,
     });
   }
@@ -166,9 +202,6 @@
 
   /**
    * Starts watching DOM mutations for newly loaded feed posts and SPA route changes.
-   * If `document.body` does not exist yet at `document_start`, watches
-   * `document.documentElement` so observation begins the instant `body` mounts
-   * without waiting for `DOMContentLoaded`.
    */
   function startObserver() {
     if (observer) return;
@@ -179,8 +212,7 @@
         if (!document.body) return;
         bodyWaitObserver.disconnect();
         bodyWaitObserver = null;
-        startObserver();
-        scheduleScan();
+        applyState();
       });
       bodyWaitObserver.observe(document.documentElement, { childList: true });
       return;
@@ -210,18 +242,48 @@
   }
 
   /**
-   * Applies current settings to the active Facebook URL: redirects Home to
-   * Friends when enabled, runs the Friends feed viewer, or tears down UI.
+   * Ensures the collapsed 48px owl launcher appears as soon as `document.body` exists.
+   */
+  function showLauncherWhenReady() {
+    if (document.body) {
+      launcher.show();
+      return;
+    }
+    if (bodyWaitObserver || !document.documentElement) return;
+    bodyWaitObserver = new MutationObserver(() => {
+      if (!document.body) return;
+      bodyWaitObserver.disconnect();
+      bodyWaitObserver = null;
+      applyState();
+    });
+    bodyWaitObserver.observe(document.documentElement, { childList: true });
+  }
+
+  /**
+   * Applies current settings to the active Facebook URL:
+   * - Folio Mode (full vertical pill) on the Friends feed when active
+   * - Normal Facebook (single 48px owl launcher) when paused or on other pages
    */
   function applyState() {
     const enabled = settings[RULES.STORAGE_KEYS.ENABLED];
     const redirectToFriends = settings[RULES.STORAGE_KEYS.REDIRECT_TO_FRIENDS];
+    const singlePostMode = settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE];
 
     if (!enabled) {
       feedSessionActive = false;
       pausedForModal = false;
       stopObserver();
       singlePostController.destroy();
+      launcher.hide();
+      return;
+    }
+
+    if (isTabPaused() || !singlePostMode) {
+      feedSessionActive = false;
+      pausedForModal = false;
+      stopObserver();
+      singlePostController.destroy();
+      showLauncherWhenReady();
       return;
     }
 
@@ -233,6 +295,7 @@
     if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
       feedSessionActive = true;
       pausedForModal = false;
+      launcher.hide();
       startObserver();
       scheduleScan();
       return;
@@ -240,6 +303,7 @@
 
     if (isModalOverlayOnFriendsFeed()) {
       pausedForModal = true;
+      launcher.hide();
       startObserver();
       return;
     }
@@ -248,6 +312,7 @@
     pausedForModal = false;
     stopObserver();
     singlePostController.destroy();
+    showLauncherWhenReady();
   }
 
   /**
@@ -258,6 +323,26 @@
     lastUrl = window.location.href;
     applyState();
   }
+
+  /**
+   * When the user explicitly clicks Facebook's Home / "f" logo inside the top
+   * navigation bar, pause Folio for this tab so Home opens normally instead of
+   * bouncing them back to the Friends feed.
+   */
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      const link = target.closest('a[href]');
+      if (!link) return;
+      if (!link.closest('[role="banner"]')) return;
+      if (FEED_URL.isHomeFeedUrl(link.href)) {
+        setTabPaused(true);
+      }
+    },
+    true,
+  );
 
   let syncLoaded = false;
   let localLoaded = false;
@@ -291,6 +376,9 @@
           settings[key] = changes[key].newValue;
         }
       }
+      if (changes[RULES.STORAGE_KEYS.SINGLE_POST_MODE]?.newValue === true) {
+        setTabPaused(false);
+      }
       applyState();
       return;
     }
@@ -309,6 +397,7 @@
 
     sendResponse({
       isFriendsFeed: FEED_URL.isFriendsFeedUrl(window.location.href),
+      paused: isTabPaused(),
       seenCount: Object.keys(seenMap).length,
       enabled: settings[RULES.STORAGE_KEYS.ENABLED],
     });

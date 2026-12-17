@@ -1,24 +1,24 @@
 'use strict';
 
 const BAR_ID = 'fbfo-pager-bar';
+const LAUNCHER_ID = 'fbfo-launcher-btn';
 const EMPTY_NOTICE_ID = 'fbfo-empty-notice';
 const HELP_MODAL_ID = 'fbfo-help-modal';
+const RESET_CONFIRM_MS = 3000;
 
 const ICONS = {
   bookmark:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 19.5l-5-3.5-5 3.5V5.5a1.5 1.5 0 0 1 1.5-1.5h7a1.5 1.5 0 0 1 1.5 1.5z"/></svg>',
   eye:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12s3.2-6 8.5-6 8.5 6 8.5 6-3.2 6-8.5 6-8.5-6-8.5-6z"/><circle cx="12" cy="12" r="2.5"/></svg>',
   eyeOff:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 16.8A8.3 8.3 0 0 1 12 18c-5.3 0-8.5-6-8.5-6a14.8 14.8 0 0 1 3.7-4.3"/><path d="M10.4 6.2A7.5 7.5 0 0 1 12 6c5.3 0 8.5 6 8.5 6a14.8 14.8 0 0 1-1.9 2.6"/><line x1="4" y1="4" x2="20" y2="20"/></svg>',
   reset:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
-  sidebar:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>',
-  layout:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4.5 5.5 4.5 10 9 10"/><path d="M6.1 14.5a6.5 6.5 0 1 0 1.4-6.9L4.5 10"/></svg>',
+  power:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.9 7.1a7 7 0 1 1-9.8 0"/><line x1="12" y1="4" x2="12" y2="11.5"/></svg>',
   help:
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9.7 9.6a2.3 2.3 0 0 1 4.5.8c0 1.5-2.2 2.2-2.2 2.2"/><line x1="12" y1="15.8" x2="12.01" y2="15.8"/></svg>',
 };
 
 function setTextIfChanged(el, text) {
@@ -52,6 +52,47 @@ function createOverlayUi(handlers) {
   let endCardEl = null;
   let helpModalEl = null;
   let helpOpen = false;
+  let resetArmed = false;
+  let resetArmTimer = null;
+  let lastSeenCount = 0;
+
+  function disarmReset() {
+    if (resetArmTimer !== null) {
+      window.clearTimeout(resetArmTimer);
+      resetArmTimer = null;
+    }
+    if (!resetArmed) return;
+    resetArmed = false;
+    const resetBtn = barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
+    if (resetBtn) {
+      resetBtn.classList.remove('fbfo-btn-danger-armed');
+      const label =
+        lastSeenCount > 0
+          ? `Reset seen posts (${lastSeenCount})`
+          : 'Reset seen posts';
+      setAttrIfChanged(resetBtn, 'title', label);
+      setAttrIfChanged(resetBtn, 'aria-label', label);
+    }
+  }
+
+  function handleResetClick() {
+    if (lastSeenCount === 0) return;
+    if (!resetArmed) {
+      resetArmed = true;
+      const resetBtn =
+        barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
+      if (resetBtn) {
+        resetBtn.classList.add('fbfo-btn-danger-armed');
+        const label = `Click again to clear all ${lastSeenCount} seen posts`;
+        setAttrIfChanged(resetBtn, 'title', label);
+        setAttrIfChanged(resetBtn, 'aria-label', label);
+      }
+      resetArmTimer = window.setTimeout(disarmReset, RESET_CONFIRM_MS);
+      return;
+    }
+    disarmReset();
+    handlers.onResetSeen();
+  }
 
   function ensureBar() {
     if (!barEl) {
@@ -68,14 +109,15 @@ function createOverlayUi(handlers) {
         '    </span>',
         '    <span class="fbfo-seen-dot" data-fbfo-seen-badge="true" data-fbfo-seen="false" title="Unseen"></span>',
         '  </span>',
-        '</div>',
-        '<div class="fbfo-bar-controls">',
         `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" title="Keep post unseen (U)" aria-label="Keep post unseen (U)">${ICONS.bookmark}</button>`,
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" title="Hide seen posts (H)" aria-label="Hide seen posts (H)">${ICONS.eyeOff}</button>`,
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="reset-seen" title="Reset seen posts" aria-label="Reset seen posts">${ICONS.reset}</button>`,
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-sidebar" title="Show Feeds menu (B)" aria-label="Show Feeds menu (B)">${ICONS.sidebar}</button>`,
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-mode" title="Switch to Feed view (F)" aria-label="Switch to Feed view (F)">${ICONS.layout}</button>`,
+        '</div>',
+        '<div class="fbfo-bar-section">',
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" title="Hiding seen posts — click or press H to show all" aria-label="Hiding seen posts — click or press H to show all">${ICONS.eyeOff}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" title="Reset seen posts" aria-label="Reset seen posts">${ICONS.reset}</button>`,
+        '</div>',
+        '<div class="fbfo-bar-section fbfo-bar-section-last">',
         `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-help" title="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts">${ICONS.help}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" title="Exit Folio — normal Facebook (F)" aria-label="Exit Folio — normal Facebook (F)">${ICONS.power}</button>`,
         '</div>',
       ].join('');
 
@@ -84,12 +126,21 @@ function createOverlayUi(handlers) {
         if (!btn) return;
         btn.blur();
         const action = btn.getAttribute('data-fbfo-action');
-        if (action === 'keep-unseen') handlers.onKeepUnseen();
-        else if (action === 'toggle-hide-seen') handlers.onToggleHideSeen();
-        else if (action === 'reset-seen') handlers.onResetSeen();
-        else if (action === 'toggle-sidebar') handlers.onToggleSidebar();
-        else if (action === 'toggle-mode') handlers.onToggleMode();
-        else if (action === 'toggle-help') setHelpOpen(!helpOpen);
+        if (action === 'keep-unseen') {
+          disarmReset();
+          handlers.onKeepUnseen();
+        } else if (action === 'toggle-hide-seen') {
+          disarmReset();
+          handlers.onToggleHideSeen();
+        } else if (action === 'reset-seen') {
+          handleResetClick();
+        } else if (action === 'toggle-mode') {
+          disarmReset();
+          handlers.onToggleMode();
+        } else if (action === 'toggle-help') {
+          disarmReset();
+          setHelpOpen(!helpOpen);
+        }
       });
     }
 
@@ -136,8 +187,7 @@ function createOverlayUi(handlers) {
         '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">\u2190</kbd> Previous post</span>',
         '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">U</kbd> Keep unseen</span>',
         '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">H</kbd> Hide / show seen</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">B</kbd> Toggle sidebar</span>',
-        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">F</kbd> Folio / Feed view</span>',
+        '    <span class="fbfo-help-key-row"><kbd class="fbfo-kbd">F</kbd> Exit Folio</span>',
         '  </div>',
         '</div>',
       ].join('');
@@ -187,11 +237,12 @@ function createOverlayUi(handlers) {
     const keepUnseenBtn = barEl.querySelector('[data-fbfo-action="keep-unseen"]');
     const hideSeenBtn = barEl.querySelector('[data-fbfo-action="toggle-hide-seen"]');
     const resetSeenBtn = barEl.querySelector('[data-fbfo-action="reset-seen"]');
-    const sidebarBtn = barEl.querySelector('[data-fbfo-action="toggle-sidebar"]');
     const modeBtn = barEl.querySelector('[data-fbfo-action="toggle-mode"]');
 
     if (hideSeenBtn) {
-      hideSeenBtn.classList.toggle('fbfo-btn-active', vm.hideSeenPosts);
+      // Quiet neutral in default (hiding seen); highlight only when overridden to show seen.
+      const showingAll = !vm.hideSeenPosts;
+      hideSeenBtn.classList.toggle('fbfo-btn-active', showingAll);
       const iconKey = vm.hideSeenPosts ? 'off' : 'on';
       if (hideSeenBtn.getAttribute('data-fbfo-icon') !== iconKey) {
         hideSeenBtn.innerHTML = vm.hideSeenPosts ? ICONS.eyeOff : ICONS.eye;
@@ -199,33 +250,27 @@ function createOverlayUi(handlers) {
       }
       const label = vm.hideSeenPosts
         ? 'Hiding seen posts — click or press H to show all'
-        : 'Showing all posts — click or press H to hide seen';
+        : 'Showing seen posts — click or press H to hide seen';
       setAttrIfChanged(hideSeenBtn, 'title', label);
       setAttrIfChanged(hideSeenBtn, 'aria-label', label);
     }
 
+    lastSeenCount = vm.seenCount;
     if (resetSeenBtn) {
-      const label =
-        vm.seenCount > 0 ? `Reset seen posts (${vm.seenCount})` : 'Reset seen posts';
-      setAttrIfChanged(resetSeenBtn, 'title', label);
-      setAttrIfChanged(resetSeenBtn, 'aria-label', label);
+      if (vm.seenCount === 0 && resetArmed) {
+        disarmReset();
+      }
+      if (!resetArmed) {
+        const label =
+          vm.seenCount > 0 ? `Reset seen posts (${vm.seenCount})` : 'Reset seen posts';
+        setAttrIfChanged(resetSeenBtn, 'title', label);
+        setAttrIfChanged(resetSeenBtn, 'aria-label', label);
+      }
       resetSeenBtn.disabled = vm.seenCount === 0;
     }
 
-    if (sidebarBtn) {
-      sidebarBtn.classList.toggle('fbfo-btn-active', !vm.hideFeedsSidebar);
-      const label = vm.hideFeedsSidebar
-        ? 'Show Feeds menu (B)'
-        : 'Hide Feeds menu (B)';
-      setAttrIfChanged(sidebarBtn, 'title', label);
-      setAttrIfChanged(sidebarBtn, 'aria-label', label);
-    }
-
     if (modeBtn) {
-      modeBtn.classList.toggle('fbfo-btn-active', vm.singlePostMode);
-      const label = vm.singlePostMode
-        ? 'Switch to Feed view (F)'
-        : 'Switch to Single-post view (F)';
+      const label = 'Exit Folio — normal Facebook (F)';
       setAttrIfChanged(modeBtn, 'title', label);
       setAttrIfChanged(modeBtn, 'aria-label', label);
     }
@@ -295,11 +340,21 @@ function createOverlayUi(handlers) {
       endCardEl = document.createElement('div');
       endCardEl.id = EMPTY_NOTICE_ID;
       endCardEl.className = 'fbfo-empty-notice';
+      const iconUrl =
+        typeof chrome !== 'undefined' &&
+        chrome.runtime &&
+        typeof chrome.runtime.getURL === 'function'
+          ? chrome.runtime.getURL('icons/icon128.png')
+          : '';
       endCardEl.innerHTML = [
         '<div class="fbfo-end-card">',
-        '  <h2 class="fbfo-end-title">You\u2019re all caught up</h2>',
+        iconUrl
+          ? `  <img class="fbfo-end-icon" src="${iconUrl}" alt="" width="56" height="56" />`
+          : '',
+        '  <div class="fbfo-spinner" data-fbfo-end-spinner="true" hidden></div>',
+        '  <h2 class="fbfo-end-title" data-fbfo-end-title="true">You\u2019re all caught up</h2>',
         '  <p class="fbfo-end-subtitle" data-fbfo-end-subtitle="true"></p>',
-        '  <div class="fbfo-end-actions">',
+        '  <div class="fbfo-end-actions" data-fbfo-end-actions="true">',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="close-tab">Done for now</button>',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="load-more">Load more posts</button>',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="show-seen" hidden>Show seen posts</button>',
@@ -319,12 +374,22 @@ function createOverlayUi(handlers) {
       });
     }
 
+    const spinnerEl = endCardEl.querySelector('[data-fbfo-end-spinner]');
+    const titleEl = endCardEl.querySelector('[data-fbfo-end-title]');
     const subtitleEl = endCardEl.querySelector('[data-fbfo-end-subtitle]');
+    const actionsEl = endCardEl.querySelector('[data-fbfo-end-actions]');
     const loadMoreBtn = endCardEl.querySelector('[data-fbfo-end-action="load-more"]');
     const showSeenBtn = endCardEl.querySelector('[data-fbfo-end-action="show-seen"]');
     const hintEl = endCardEl.querySelector('[data-fbfo-end-hint]');
 
+    if (spinnerEl) {
+      spinnerEl.hidden = !options.checking;
+    }
+    setTextIfChanged(titleEl, options.title || 'You\u2019re all caught up');
     setTextIfChanged(subtitleEl, options.subtitle || '');
+    if (actionsEl) {
+      actionsEl.hidden = Boolean(options.checking);
+    }
     if (loadMoreBtn) {
       loadMoreBtn.disabled = Boolean(options.loading);
       let btnText = 'Load more posts';
@@ -346,6 +411,7 @@ function createOverlayUi(handlers) {
   }
 
   function destroy() {
+    disarmReset();
     if (barEl) barEl.remove();
     if (endCardEl) endCardEl.remove();
     if (helpModalEl) helpModalEl.remove();
@@ -361,8 +427,55 @@ function createOverlayUi(handlers) {
   };
 }
 
+/**
+ * Creates the single collapsed 48px circular Folio owl button shown in the
+ * top-right corner whenever Folio Mode is off (normal Facebook).
+ * @param {() => void} onEnterFolio
+ */
+function createFolioLauncher(onEnterFolio) {
+  let btnEl = null;
+
+  function show() {
+    if (!btnEl) {
+      btnEl = document.createElement('button');
+      btnEl.id = LAUNCHER_ID;
+      btnEl.type = 'button';
+      btnEl.className = 'fbfo-launcher';
+      btnEl.title = 'Open Folio Friends reader';
+      btnEl.setAttribute('aria-label', 'Open Folio Friends reader');
+
+      const img = document.createElement('img');
+      img.alt = 'Folio';
+      if (
+        typeof chrome !== 'undefined' &&
+        chrome.runtime &&
+        typeof chrome.runtime.getURL === 'function'
+      ) {
+        img.src = chrome.runtime.getURL('icons/icon48.png');
+      }
+      btnEl.appendChild(img);
+
+      btnEl.addEventListener('click', () => {
+        btnEl.blur();
+        onEnterFolio();
+      });
+    }
+
+    if (!btnEl.isConnected && document.body) {
+      document.body.appendChild(btnEl);
+    }
+  }
+
+  function hide() {
+    if (btnEl) btnEl.remove();
+  }
+
+  return { show, hide };
+}
+
 const OVERLAY_UI = {
   createOverlayUi,
+  createFolioLauncher,
 };
 
 if (typeof module !== 'undefined' && module.exports) {

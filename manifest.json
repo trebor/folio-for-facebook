@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Folio for Facebook",
-  "version": "0.9.10",
+  "version": "0.11.3",
   "description": "A calmer, one-post-at-a-time Friends feed reader for Facebook with keyboard navigation and local seen-post tracking.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": [
@@ -25,6 +25,15 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/icon48.png", "icons/icon128.png"],
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*"
+      ]
+    }
+  ],
   "content_scripts": [
     {
       "matches": [
