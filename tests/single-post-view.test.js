@@ -386,7 +386,7 @@ test('resolveEndCardState covers loading, arrival, reading, checking for more, a
     seenCount: 10,
   });
   assert.equal(timedOut.title, 'No more posts');
-  assert.match(timedOut.subtitle, /nothing else to load/i);
+  assert.match(timedOut.subtitle, /nothing else for you/i);
 
   const caughtUpAfterVisit = resolveEndCardState({
     ...base,

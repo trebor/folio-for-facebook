@@ -356,7 +356,7 @@ function resolveEndCardState(state) {
       unloadedPost: false,
       feedLabel,
       title: 'No more posts',
-      subtitle: 'Facebook has nothing else to load right now.',
+      subtitle: 'Facebook has nothing else for you now.',
       hint,
     };
   }
@@ -370,7 +370,7 @@ function resolveEndCardState(state) {
       unloadedPost: false,
       feedLabel,
       title: 'You\u2019re all caught up',
-      subtitle: `You read ${checkedCount} ${noun} this visit. Good time to step away.`,
+      subtitle: `You read ${checkedCount} ${noun} this visit. Good time to touch grass.`,
       hint,
     };
   }

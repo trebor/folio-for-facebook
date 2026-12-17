@@ -33,6 +33,15 @@ function setAttrIfChanged(el, name, value) {
   }
 }
 
+function setTooltip(el, label) {
+  if (!el) return;
+  setAttrIfChanged(el, 'data-fbfo-tooltip', label);
+  setAttrIfChanged(el, 'aria-label', label);
+  if (el.hasAttribute('title')) {
+    el.removeAttribute('title');
+  }
+}
+
 /**
  * Creates the in-page Folio overlay UI controller (vertical icon pill,
  * mindful All caught up end card, and Help & shortcuts modal).
@@ -74,9 +83,7 @@ function createOverlayUi(handlers) {
     const resetBtn = barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
     if (resetBtn) {
       resetBtn.classList.remove('fbfo-btn-danger-armed');
-      const label = formatClearLabel(lastSeenCount, false);
-      setAttrIfChanged(resetBtn, 'title', label);
-      setAttrIfChanged(resetBtn, 'aria-label', label);
+      setTooltip(resetBtn, formatClearLabel(lastSeenCount, false));
     }
   }
 
@@ -88,9 +95,7 @@ function createOverlayUi(handlers) {
         barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
       if (resetBtn) {
         resetBtn.classList.add('fbfo-btn-danger-armed');
-        const label = formatClearLabel(lastSeenCount, true);
-        setAttrIfChanged(resetBtn, 'title', label);
-        setAttrIfChanged(resetBtn, 'aria-label', label);
+        setTooltip(resetBtn, formatClearLabel(lastSeenCount, true));
       }
       resetArmTimer = window.setTimeout(disarmReset, RESET_CONFIRM_MS);
       return;
@@ -107,22 +112,22 @@ function createOverlayUi(handlers) {
       barEl.innerHTML = [
         '<div class="fbfo-bar-group" data-fbfo-nav-group="true">',
         '  <span class="fbfo-counter-wrap">',
-        '    <span class="fbfo-counter" data-fbfo-counter="true" title="0 / 0">',
+        '    <span class="fbfo-counter" data-fbfo-counter="true" data-fbfo-tooltip="0 of 0">',
         '      <span class="fbfo-counter-cur" data-fbfo-counter-cur="true">0</span>',
         '      <span class="fbfo-counter-sep" aria-hidden="true"></span>',
         '      <span class="fbfo-counter-tot" data-fbfo-counter-tot="true">0</span>',
         '    </span>',
-        '    <span class="fbfo-seen-dot" data-fbfo-seen-badge="true" data-fbfo-seen="false" title="Unseen"></span>',
+        '    <span class="fbfo-seen-dot" data-fbfo-seen-badge="true" data-fbfo-seen="false" data-fbfo-tooltip="Unseen"></span>',
         '  </span>',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" title="Keep this post unseen. Shortcut: U" aria-label="Keep this post unseen. Shortcut: U">${ICONS.bookmark}</button>`,
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" data-fbfo-tooltip="Keep this post unseen. Shortcut: U" aria-label="Keep this post unseen. Shortcut: U">${ICONS.bookmark}</button>`,
         '</div>',
         '<div class="fbfo-bar-section">',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" title="Hiding seen posts. Click or press H to show all" aria-label="Hiding seen posts. Click or press H to show all">${ICONS.eyeOff}</button>`,
-        `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" title="Clear seen posts" aria-label="Clear seen posts">${ICONS.reset}</button>`,
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" data-fbfo-tooltip="Hiding seen posts. Click or press H to show all" aria-label="Hiding seen posts. Click or press H to show all">${ICONS.eyeOff}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" data-fbfo-tooltip="Clear seen posts" aria-label="Clear seen posts">${ICONS.reset}</button>`,
         '</div>',
         '<div class="fbfo-bar-section fbfo-bar-section-last">',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-help" title="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts">${ICONS.help}</button>`,
-        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" title="Exit Folio and return to Facebook Home. Shortcut: F" aria-label="Exit Folio and return to Facebook Home. Shortcut: F">${ICONS.power}</button>`,
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-help" data-fbfo-tooltip="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts">${ICONS.help}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" data-fbfo-tooltip="Exit Folio and return to Facebook Home. Shortcut: F" aria-label="Exit Folio and return to Facebook Home. Shortcut: F">${ICONS.power}</button>`,
         '</div>',
       ].join('');
 
@@ -256,8 +261,7 @@ function createOverlayUi(handlers) {
       const label = vm.hideSeenPosts
         ? 'Hiding seen posts. Click or press H to show all'
         : 'Showing all posts. Click or press H to hide seen';
-      setAttrIfChanged(hideSeenBtn, 'title', label);
-      setAttrIfChanged(hideSeenBtn, 'aria-label', label);
+      setTooltip(hideSeenBtn, label);
     }
 
     lastSeenCount = vm.seenCount;
@@ -266,17 +270,13 @@ function createOverlayUi(handlers) {
         disarmReset();
       }
       if (!resetArmed) {
-        const label = formatClearLabel(vm.seenCount, false);
-        setAttrIfChanged(resetSeenBtn, 'title', label);
-        setAttrIfChanged(resetSeenBtn, 'aria-label', label);
+        setTooltip(resetSeenBtn, formatClearLabel(vm.seenCount, false));
       }
       resetSeenBtn.disabled = vm.seenCount === 0;
     }
 
     if (modeBtn) {
-      const label = 'Exit Folio and return to Facebook Home. Shortcut: F';
-      setAttrIfChanged(modeBtn, 'title', label);
-      setAttrIfChanged(modeBtn, 'aria-label', label);
+      setTooltip(modeBtn, 'Exit Folio and return to Facebook Home. Shortcut: F');
     }
 
     if (navGroup) navGroup.hidden = !vm.singlePostMode;
@@ -287,8 +287,7 @@ function createOverlayUi(handlers) {
       const label = vm.isKeptUnseen
         ? 'Keeping unseen. Click or press U to undo'
         : 'Keep this post unseen. Shortcut: U';
-      setAttrIfChanged(keepUnseenBtn, 'title', label);
-      setAttrIfChanged(keepUnseenBtn, 'aria-label', label);
+      setTooltip(keepUnseenBtn, label);
     }
 
     if (!vm.singlePostMode) return;
@@ -297,21 +296,21 @@ function createOverlayUi(handlers) {
       if (vm.pendingAdvance) {
         setTextIfChanged(counterCurEl, '...');
         setTextIfChanged(counterTotEl, String(vm.totalEligible));
-        setAttrIfChanged(counterEl, 'title', 'Loading more posts...');
+        setTooltip(counterEl, 'Loading more posts');
       } else if (vm.atEndCard) {
         setTextIfChanged(counterCurEl, '\u2713');
         setTextIfChanged(counterTotEl, String(vm.totalEligible));
-        setAttrIfChanged(counterEl, 'title', 'All caught up');
+        setTooltip(counterEl, 'All caught up');
       } else if (vm.activePos !== -1) {
         const cur = String(vm.activePos + 1);
         const tot = String(vm.totalEligible);
         setTextIfChanged(counterCurEl, cur);
         setTextIfChanged(counterTotEl, tot);
-        setAttrIfChanged(counterEl, 'title', `${cur} of ${tot}`);
+        setTooltip(counterEl, `${cur} of ${tot}`);
       } else {
         setTextIfChanged(counterCurEl, '0');
         setTextIfChanged(counterTotEl, '0');
-        setAttrIfChanged(counterEl, 'title', '0 of 0');
+        setTooltip(counterEl, '0 of 0');
       }
     }
 
@@ -321,9 +320,8 @@ function createOverlayUi(handlers) {
         'data-fbfo-seen',
         vm.activeIsSeen ? 'true' : 'false',
       );
-      setAttrIfChanged(
+      setTooltip(
         seenBadgeEl,
-        'title',
         vm.atEndCard ? 'All caught up' : vm.activeIsSeen ? 'Already seen' : 'Unseen',
       );
     }
@@ -360,7 +358,7 @@ function createOverlayUi(handlers) {
         '  <h2 class="fbfo-end-title" data-fbfo-end-title="true">You\u2019re all caught up</h2>',
         '  <p class="fbfo-end-subtitle" data-fbfo-end-subtitle="true"></p>',
         '  <div class="fbfo-end-actions" data-fbfo-end-actions="true">',
-        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="close-tab">Done for now</button>',
+        '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="close-tab">Close Tab</button>',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="load-more">Check for more posts</button>',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-primary" data-fbfo-end-action="skip-post" hidden>Skip to next post</button>',
         '    <button type="button" class="fbfo-end-btn fbfo-end-btn-secondary" data-fbfo-end-action="open-post" hidden>Open on Facebook</button>',
@@ -485,8 +483,7 @@ function createFolioLauncher(onEnterFolio) {
       btnEl.id = LAUNCHER_ID;
       btnEl.type = 'button';
       btnEl.className = 'fbfo-launcher';
-      btnEl.title = 'Open Folio';
-      btnEl.setAttribute('aria-label', 'Open Folio');
+      setTooltip(btnEl, 'Open Folio');
 
       const img = document.createElement('img');
       img.alt = 'Folio';

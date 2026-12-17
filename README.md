@@ -41,7 +41,7 @@ Navigation shortcuts:
 - `→` or `Space`: Next post
 - `←`: Previous post
 
-At the end of a batch, Folio shows a status card with **Done for now** to close the tab or **Check for more posts** to fetch another batch. If Facebook leaves a post slot blank, Folio shows a numbered fallback card so your place in the feed stays intact.
+At the end of a batch, Folio shows a status card with **Close Tab** to step away or **Check for more posts** to fetch another batch. If Facebook leaves a post slot blank, Folio shows a numbered fallback card so your place in the feed stays intact.
 
 ## Development and packaging
 
