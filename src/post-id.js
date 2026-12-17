@@ -165,6 +165,16 @@ function extractAuthorFromLinks(links) {
       continue;
     }
 
+    const storyUserMatch = path.match(/^\/stories\/(\d+)(?:\/|$)/);
+    if (storyUserMatch) {
+      return `profile:${storyUserMatch[1]}`;
+    }
+
+    const groupUserMatch = path.match(/^\/groups\/[^/]+\/user\/(\d+)(?:\/|$)/);
+    if (groupUserMatch) {
+      return `profile:${groupUserMatch[1]}`;
+    }
+
     const firstSegment = path.split('/').filter(Boolean)[0];
     if (
       firstSegment &&

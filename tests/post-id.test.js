@@ -261,3 +261,34 @@ test('extractPostIds matches across reloads when a permalink appears lazily and 
   const seenMap = markManySeenInMap({}, ids1, 1000, 100);
   assert.equal(isAnySeenInMap(seenMap, ids2), true);
 });
+
+test('extractPostIds normalizes /stories/ID and /groups/G/user/ID author links to profile:ID', () => {
+  const withActiveStory = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/stories/1000123456/UzpfSVNDOg/' }, ['Avatar']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      'Beautiful morning walk down by the harbor today',
+    ]),
+  ]);
+
+  const afterStoryExpires = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/profile.php?id=1000123456' }, ['Alex']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      'Beautiful morning walk down by the harbor today',
+    ]),
+  ]);
+
+  const groupPost = makeEl('div', {}, [
+    makeEl('a', { href: 'https://www.facebook.com/groups/999888/user/1000123456/' }, ['Alex']),
+    makeEl('div', { 'data-ad-rendering-role': 'story_message' }, [
+      'Beautiful morning walk down by the harbor today',
+    ]),
+  ]);
+
+  const idStory = extractPostId(withActiveStory);
+  const idProfile = extractPostId(afterStoryExpires);
+  const idGroup = extractPostId(groupPost);
+
+  assert.ok(idStory && idStory.startsWith('fp:profile:1000123456:'));
+  assert.equal(idStory, idProfile);
+  assert.equal(idGroup, idProfile);
+});

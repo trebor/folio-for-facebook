@@ -221,6 +221,13 @@ body:has([role="menu"]) .fbfo-launcher {
   z-index: 20 !important;
 }
 
+.fbfo-single-post-mode [role="tooltip"],
+.fbfo-single-post-mode div:has(> [role="tooltip"]),
+.fbfo-single-post-mode div:has(> div > [role="tooltip"]),
+.fbfo-single-post-mode div:has(> div > div > [role="tooltip"]) {
+  z-index: 25 !important;
+}
+
 .fbfo-launcher {
   position: fixed;
   top: 66px;
