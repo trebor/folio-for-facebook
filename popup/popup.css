@@ -214,6 +214,19 @@ body {
   user-select: none;
 }
 
+.row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.row-value {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
 .row-chevron {
   font-size: 16px;
   line-height: 1;
@@ -223,6 +236,76 @@ body {
 
 .row-btn[aria-expanded="true"] .row-chevron {
   transform: rotate(90deg);
+}
+
+.feed-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  background: var(--color-bg);
+}
+
+.feed-panel[hidden] {
+  display: none;
+}
+
+.feed-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.feed-option:hover {
+  background: rgba(226, 91, 61, 0.06);
+}
+
+.feed-option[aria-checked="true"] {
+  background: rgba(226, 91, 61, 0.1);
+  color: var(--color-accent);
+}
+
+.feed-option[aria-checked="true"] .row-icon {
+  color: var(--color-accent);
+}
+
+.feed-option-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.feed-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--color-accent);
+  opacity: 0;
+}
+
+.feed-check svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feed-option[aria-checked="true"] .feed-check {
+  opacity: 1;
 }
 
 .help-panel {

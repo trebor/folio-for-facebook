@@ -70,11 +70,16 @@
     if (Object.keys(updates).length > 0) {
       chrome.storage.sync.set(updates);
     }
-    if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
+    if (FEED_URL.isFolioFeedUrl(window.location.href)) {
       applyState();
       return;
     }
-    window.location.assign(FEED_URL.buildFriendsFeedUrl(window.location.href));
+    window.location.assign(
+      FEED_URL.buildFeedUrl(
+        window.location.href,
+        settings[RULES.STORAGE_KEYS.FEED_FILTER],
+      ),
+    );
   });
 
   const singlePostController = SINGLE_POST_VIEW.createSinglePostController({
@@ -99,6 +104,10 @@
     onToggleSinglePost(enabled) {
       if (!enabled) {
         setTabPaused(true);
+        if (FEED_URL.isFolioFeedUrl(window.location.href)) {
+          window.location.assign(`${window.location.origin}/`);
+          return;
+        }
         applyState();
         return;
       }
@@ -151,12 +160,15 @@
     scanScheduled = false;
     if (!settings[RULES.STORAGE_KEYS.ENABLED]) return;
     if (isTabPaused() || pausedForModal) return;
-    if (!FEED_URL.isFriendsFeedUrl(window.location.href)) return;
+    if (!FEED_URL.isFolioFeedUrl(window.location.href)) return;
 
     const posts = getFeedPosts();
     singlePostController.sync(posts, {
       singlePostMode: Boolean(settings[RULES.STORAGE_KEYS.SINGLE_POST_MODE]),
       hideSeenPosts: Boolean(settings[RULES.STORAGE_KEYS.HIDE_SEEN_POSTS]),
+      feedFilter:
+        FEED_URL.getFeedFilterFromUrl(window.location.href) ||
+        FEED_URL.normalizeFeedFilter(settings[RULES.STORAGE_KEYS.FEED_FILTER]),
       seenMap,
     });
   }
@@ -291,11 +303,16 @@
     }
 
     if (redirectToFriends && FEED_URL.isHomeFeedUrl(window.location.href)) {
-      window.location.replace(FEED_URL.buildFriendsFeedUrl(window.location.href));
+      window.location.replace(
+        FEED_URL.buildFeedUrl(
+          window.location.href,
+          settings[RULES.STORAGE_KEYS.FEED_FILTER],
+        ),
+      );
       return;
     }
 
-    if (FEED_URL.isFriendsFeedUrl(window.location.href)) {
+    if (FEED_URL.isFolioFeedUrl(window.location.href)) {
       feedSessionActive = true;
       pausedForModal = false;
       launcher.hide();
@@ -385,6 +402,22 @@
       ) {
         setTabPaused(false);
       }
+      if (
+        changes[RULES.STORAGE_KEYS.FEED_FILTER] &&
+        settings[RULES.STORAGE_KEYS.ENABLED] &&
+        !isTabPaused() &&
+        FEED_URL.isFolioFeedUrl(window.location.href)
+      ) {
+        const nextFilter = FEED_URL.normalizeFeedFilter(
+          changes[RULES.STORAGE_KEYS.FEED_FILTER].newValue,
+        );
+        if (FEED_URL.getFeedFilterFromUrl(window.location.href) !== nextFilter) {
+          window.location.assign(
+            FEED_URL.buildFeedUrl(window.location.href, nextFilter),
+          );
+          return;
+        }
+      }
       applyState();
       return;
     }
@@ -411,7 +444,7 @@
     if (message.type !== MESSAGE_GET_STATUS) return false;
 
     sendResponse({
-      isFriendsFeed: FEED_URL.isFriendsFeedUrl(window.location.href),
+      isFriendsFeed: FEED_URL.isFolioFeedUrl(window.location.href),
       paused: isTabPaused(),
       seenCount: Object.keys(seenMap).length,
       enabled: settings[RULES.STORAGE_KEYS.ENABLED],

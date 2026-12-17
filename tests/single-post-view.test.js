@@ -414,11 +414,13 @@ test('resolveEndCardState covers loading, arrival, reading, checking for more, a
     ...base,
     entriesCount: 0,
     activeIdx: -1,
+    feedFilter: 'favorites',
     atEndCard: true,
-    seenCount: 0,
+    seenCount: 10,
   });
+  assert.equal(firstTimeEmpty.feedLabel, 'Favorites feed');
   assert.equal(firstTimeEmpty.title, 'No posts right now');
-  assert.match(firstTimeEmpty.subtitle, /Friends feed/);
+  assert.match(firstTimeEmpty.subtitle, /favorites feed/i);
 });
 
 test('findSavedPostIndex restores matching eligible post across multi-ID candidates and ignores ineligible posts', () => {

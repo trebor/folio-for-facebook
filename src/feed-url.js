@@ -21,20 +21,51 @@ function parseUrl(urlString) {
 }
 
 /**
- * Returns true when the URL points to Facebook's Friends feed.
+ * Normalizes a requested feed filter to one of Facebook's supported Feeds tabs.
+ * @param {string | null | undefined} filter
+ * @returns {string}
+ */
+function normalizeFeedFilter(filter) {
+  const value = String(filter || '').toLowerCase();
+  return FEED_URL_RULES.FEED_FILTERS.includes(value)
+    ? value
+    : FEED_URL_RULES.DEFAULT_FEED_FILTER;
+}
+
+/**
+ * Extracts the active Feeds filter (`all`, `favorites`, `friends`, `groups`,
+ * `pages`) from a Facebook URL, or null if not a chronological Feeds URL.
+ * @param {string} urlString
+ * @returns {string | null}
+ */
+function getFeedFilterFromUrl(urlString) {
+  const url = parseUrl(urlString);
+  if (!url) return null;
+  if (!FEED_URL_RULES.FACEBOOK_HOSTS.has(url.hostname)) return null;
+  if (!FEED_URL_RULES.HOME_PATHS.has(url.pathname)) return null;
+
+  const filter = String(
+    url.searchParams.get(FEED_URL_RULES.FRIENDS_FILTER_PARAM) || '',
+  ).toLowerCase();
+  return FEED_URL_RULES.FEED_FILTERS.includes(filter) ? filter : null;
+}
+
+/**
+ * Returns true when the URL points to any supported Facebook Feeds tab.
+ * @param {string} urlString
+ * @returns {boolean}
+ */
+function isFolioFeedUrl(urlString) {
+  return getFeedFilterFromUrl(urlString) !== null;
+}
+
+/**
+ * Returns true when the URL points specifically to Facebook's Friends feed.
  * @param {string} urlString
  * @returns {boolean}
  */
 function isFriendsFeedUrl(urlString) {
-  const url = parseUrl(urlString);
-  if (!url) return false;
-  if (!FEED_URL_RULES.FACEBOOK_HOSTS.has(url.hostname)) return false;
-  if (!FEED_URL_RULES.HOME_PATHS.has(url.pathname)) return false;
-
-  return (
-    url.searchParams.get(FEED_URL_RULES.FRIENDS_FILTER_PARAM) ===
-    FEED_URL_RULES.FRIENDS_FILTER_VALUE
-  );
+  return getFeedFilterFromUrl(urlString) === FEED_URL_RULES.FRIENDS_FILTER_VALUE;
 }
 
 /**
@@ -57,11 +88,13 @@ function isHomeFeedUrl(urlString) {
 }
 
 /**
- * Builds the Friends feed URL while preserving the current Facebook host.
+ * Builds a chronological Facebook Feeds URL for the chosen filter while
+ * preserving the current Facebook host.
  * @param {string} [currentUrlString]
+ * @param {string} [filter]
  * @returns {string}
  */
-function buildFriendsFeedUrl(currentUrlString) {
+function buildFeedUrl(currentUrlString, filter) {
   const parsed = currentUrlString ? parseUrl(currentUrlString) : null;
   const origin =
     parsed && FEED_URL_RULES.FACEBOOK_HOSTS.has(parsed.hostname)
@@ -69,11 +102,20 @@ function buildFriendsFeedUrl(currentUrlString) {
       : DEFAULT_FACEBOOK_ORIGIN;
 
   const params = new URLSearchParams({
-    [FEED_URL_RULES.FRIENDS_FILTER_PARAM]: FEED_URL_RULES.FRIENDS_FILTER_VALUE,
+    [FEED_URL_RULES.FRIENDS_FILTER_PARAM]: normalizeFeedFilter(filter),
     [FEED_URL_RULES.FRIENDS_SORT_PARAM]: FEED_URL_RULES.FRIENDS_SORT_VALUE,
   });
 
   return `${origin}/?${params.toString()}`;
+}
+
+/**
+ * Builds the Friends feed URL while preserving the current Facebook host.
+ * @param {string} [currentUrlString]
+ * @returns {string}
+ */
+function buildFriendsFeedUrl(currentUrlString) {
+  return buildFeedUrl(currentUrlString, FEED_URL_RULES.FRIENDS_FILTER_VALUE);
 }
 
 const MODAL_PATH_RE =
@@ -102,9 +144,13 @@ function isPostOrMediaModalUrl(urlString) {
 }
 
 const FEED_URL = {
+  normalizeFeedFilter,
+  getFeedFilterFromUrl,
+  isFolioFeedUrl,
   isFriendsFeedUrl,
   isHomeFeedUrl,
   isPostOrMediaModalUrl,
+  buildFeedUrl,
   buildFriendsFeedUrl,
 };
 

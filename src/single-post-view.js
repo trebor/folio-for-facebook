@@ -24,8 +24,8 @@ const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const SINGLE_POST_BODY_CLASS = 'fbfo-single-post-mode';
 const LAST_POST_IDS_KEY = 'fbfo_last_active_post_ids';
 const HYDRATION_TIMEOUT_MS = 700;
-const INITIAL_CHECK_MIN_MS = 1500;
-const INITIAL_CHECK_TIMEOUT_MS = 4500;
+const BOOT_LOAD_TIMEOUT_MS = 2200;
+const INITIAL_CHECK_TIMEOUT_MS = 1800;
 const LOAD_MORE_TIMEOUT_MS = 10000;
 
 /**
@@ -236,12 +236,26 @@ function isPostVisuallyBlank(postEl) {
   return String(postEl.innerText || '').trim().length === 0;
 }
 
+const FEED_DISPLAY_LABELS = {
+  all: 'All feeds',
+  favorites: 'Favorites feed',
+  friends: 'Friends feed',
+  groups: 'Groups feed',
+  pages: 'Pages feed',
+};
+
+function formatFeedLabel(feedFilter) {
+  const key = String(feedFilter || '').toLowerCase();
+  return FEED_DISPLAY_LABELS[key] || FEED_DISPLAY_LABELS.all;
+}
+
 /**
  * Resolves the exact end/status card view-model from controller state so every
  * loading, arrival, unloaded-post, and caught-up case is mutually exclusive.
  * @param {{
  *   entriesCount: number,
  *   activeIdx: number,
+ *   feedFilter?: string,
  *   postNumber?: number | null,
  *   postUrl?: string | null,
  *   atEndCard: boolean,
@@ -254,12 +268,13 @@ function isPostVisuallyBlank(postEl) {
  *   checkedCount: number,
  *   seenCount: number,
  * }} state
- * @returns {{ show: boolean, checking?: boolean, loading?: boolean, unloadedPost?: boolean, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }}
+ * @returns {{ show: boolean, checking?: boolean, loading?: boolean, unloadedPost?: boolean, feedLabel?: string, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }}
  */
 function resolveEndCardState(state) {
   const {
     entriesCount,
     activeIdx,
+    feedFilter,
     postNumber = null,
     postUrl = null,
     atEndCard,
@@ -273,12 +288,15 @@ function resolveEndCardState(state) {
     seenCount,
   } = state;
 
+  const feedLabel = formatFeedLabel(feedFilter);
+
   if (isBootLoading || isInitialChecking) {
     return {
       show: true,
       checking: true,
       loading: false,
       unloadedPost: false,
+      feedLabel,
       title: 'Loading\u2026',
       subtitle: '',
       hint: '',
@@ -293,6 +311,7 @@ function resolveEndCardState(state) {
         checking: false,
         loading: true,
         unloadedPost: false,
+        feedLabel,
         title: postNumber ? `Loading post #${postNumber}\u2026` : 'Loading post\u2026',
         subtitle: '',
         hint: '',
@@ -304,6 +323,7 @@ function resolveEndCardState(state) {
         checking: false,
         loading: false,
         unloadedPost: true,
+        feedLabel,
         postUrl,
         title: postNumber ? `Post #${postNumber} didn\u2019t load` : 'This post didn\u2019t load',
         subtitle: 'Facebook left this slot blank.',
@@ -321,6 +341,7 @@ function resolveEndCardState(state) {
       checking: false,
       loading: true,
       unloadedPost: false,
+      feedLabel,
       title: 'Checking for more posts\u2026',
       subtitle: '',
       hint,
@@ -333,6 +354,7 @@ function resolveEndCardState(state) {
       checking: false,
       loading: false,
       unloadedPost: false,
+      feedLabel,
       title: 'No more posts',
       subtitle: 'Facebook has nothing else to load right now.',
       hint,
@@ -346,9 +368,28 @@ function resolveEndCardState(state) {
       checking: false,
       loading: false,
       unloadedPost: false,
+      feedLabel,
       title: 'You\u2019re all caught up',
       subtitle: `You read ${checkedCount} ${noun} this visit. Good time to step away.`,
       hint,
+    };
+  }
+
+  const emptySubtitle =
+    feedLabel === FEED_DISPLAY_LABELS.all
+      ? 'Your feed has no posts to show.'
+      : `Your ${feedLabel.toLowerCase()} has no posts to show.`;
+
+  if (entriesCount === 0) {
+    return {
+      show: true,
+      checking: false,
+      loading: false,
+      unloadedPost: false,
+      feedLabel,
+      title: 'No posts right now',
+      subtitle: emptySubtitle,
+      hint: '',
     };
   }
 
@@ -358,6 +399,7 @@ function resolveEndCardState(state) {
       checking: false,
       loading: false,
       unloadedPost: false,
+      feedLabel,
       title: 'No new posts',
       subtitle: 'Nothing new since your last visit.',
       hint: '',
@@ -369,8 +411,9 @@ function resolveEndCardState(state) {
     checking: false,
     loading: false,
     unloadedPost: false,
+    feedLabel,
     title: 'No posts right now',
-    subtitle: 'Your Friends feed has no posts to show.',
+    subtitle: emptySubtitle,
     hint: '',
   };
 }
@@ -398,13 +441,12 @@ function createSinglePostController(callbacks) {
   let atEndCard = false;
   let initialSettled = false;
   let initialCheckInProgress = false;
-  let initialCheckMinHold = false;
   let pendingAdvance = false;
   let loadMoreTimedOut = false;
   let hydrationTimer = null;
   let hydrationWatchedEl = null;
+  let bootLoadTimer = null;
   let initialCheckTimer = null;
-  let initialCheckMinTimer = null;
   let loadMoreTimer = null;
   let currentPosts = [];
   let keyListenerAttached = false;
@@ -429,36 +471,45 @@ function createSinglePostController(callbacks) {
     }
   }
 
+  function clearBootLoadTimer() {
+    if (bootLoadTimer !== null) {
+      window.clearTimeout(bootLoadTimer);
+      bootLoadTimer = null;
+    }
+  }
+
+  function startBootLoadTimer() {
+    if (bootLoadTimer !== null || initialSettled) return;
+    bootLoadTimer = window.setTimeout(() => {
+      bootLoadTimer = null;
+      refreshPostsFromDom();
+      if (currentPosts.length === 0) {
+        initialSettled = true;
+        atEndCard = true;
+      }
+      render(currentPosts);
+    }, BOOT_LOAD_TIMEOUT_MS);
+  }
+
   function clearInitialCheckTimer() {
     if (initialCheckTimer !== null) {
       window.clearTimeout(initialCheckTimer);
       initialCheckTimer = null;
-    }
-    if (initialCheckMinTimer !== null) {
-      window.clearTimeout(initialCheckMinTimer);
-      initialCheckMinTimer = null;
     }
   }
 
   function startInitialCheck() {
     if (initialCheckInProgress || initialSettled) return;
     initialCheckInProgress = true;
-    initialCheckMinHold = true;
     pendingAdvance = true;
     requestMorePosts();
-
-    initialCheckMinTimer = window.setTimeout(() => {
-      initialCheckMinTimer = null;
-      initialCheckMinHold = false;
-      render(currentPosts);
-    }, INITIAL_CHECK_MIN_MS);
 
     initialCheckTimer = window.setTimeout(() => {
       initialCheckTimer = null;
       initialCheckInProgress = false;
-      initialCheckMinHold = false;
       initialSettled = true;
       pendingAdvance = false;
+      refreshPostsFromDom();
       render(currentPosts);
     }, INITIAL_CHECK_TIMEOUT_MS);
   }
@@ -557,10 +608,16 @@ function createSinglePostController(callbacks) {
 
   function requestMorePosts() {
     SPV_LAYOUT.syncLoadingPlaceholders(false, currentState.singlePostMode);
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
-      behavior: 'auto',
-    });
+    const scrollBottom = () => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'auto',
+      });
+    };
+    scrollBottom();
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(scrollBottom);
+    }
   }
 
   function refreshPostsFromDom() {
@@ -598,6 +655,7 @@ function createSinglePostController(callbacks) {
     loadMoreTimer = window.setTimeout(() => {
       loadMoreTimer = null;
       if (!pendingAdvance) return;
+      refreshPostsFromDom();
       pendingAdvance = false;
       loadMoreTimedOut = true;
       render(currentPosts);
@@ -750,6 +808,7 @@ function createSinglePostController(callbacks) {
 
     if (!currentState.singlePostMode) {
       clearHydrationTimer();
+      clearBootLoadTimer();
       clearInitialCheckTimer();
       clearLoadMoreTimer();
       document.documentElement.classList.remove(SINGLE_POST_BODY_CLASS);
@@ -868,8 +927,7 @@ function createSinglePostController(callbacks) {
     if (
       activeIdx !== -1 &&
       !activeIsBlank &&
-      entries[activeIdx].postIds.length > 0 &&
-      !initialCheckMinHold
+      entries[activeIdx].postIds.length > 0
     ) {
       initialSettled = true;
       initialCheckInProgress = false;
@@ -886,10 +944,14 @@ function createSinglePostController(callbacks) {
       ? SPV_POST_ID.extractOpenablePostUrl(activePostEl)
       : null;
     const isBootLoading = entries.length === 0 && !initialSettled && !atEndCard;
+    if (isBootLoading) {
+      startBootLoadTimer();
+    } else {
+      clearBootLoadTimer();
+    }
     const allLoadedSeen = activeIdx === -1 && entries.length > 0;
     const isInitialChecking =
-      (initialCheckInProgress && initialCheckMinHold) ||
-      (allLoadedSeen && !atEndCard && !initialSettled && currentState.hideSeenPosts);
+      allLoadedSeen && !atEndCard && !initialSettled && currentState.hideSeenPosts;
     if (isInitialChecking && !initialCheckInProgress) {
       startInitialCheck();
     }
@@ -897,6 +959,7 @@ function createSinglePostController(callbacks) {
     const endCardState = resolveEndCardState({
       entriesCount: entries.length,
       activeIdx,
+      feedFilter: currentState.feedFilter,
       postNumber,
       postUrl,
       atEndCard,
@@ -963,6 +1026,7 @@ function createSinglePostController(callbacks) {
 
   function destroy() {
     clearHydrationTimer();
+    clearBootLoadTimer();
     clearInitialCheckTimer();
     clearLoadMoreTimer();
     removeKeyListener();
@@ -996,7 +1060,6 @@ function createSinglePostController(callbacks) {
     atEndCard = false;
     initialSettled = false;
     initialCheckInProgress = false;
-    initialCheckMinHold = false;
     pendingAdvance = false;
     loadMoreTimedOut = false;
     currentPosts = [];

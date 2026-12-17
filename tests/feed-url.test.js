@@ -3,9 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  getFeedFilterFromUrl,
+  isFolioFeedUrl,
   isFriendsFeedUrl,
   isHomeFeedUrl,
   isPostOrMediaModalUrl,
+  buildFeedUrl,
   buildFriendsFeedUrl,
 } = require('../src/feed-url');
 
@@ -82,4 +85,18 @@ test('isPostOrMediaModalUrl matches post/photo/video modals and rejects profiles
     isPostOrMediaModalUrl('https://www.facebook.com/settings'),
     false,
   );
+});
+
+test('isFolioFeedUrl and buildFeedUrl support all five Facebook Feeds tabs with all as default', () => {
+  for (const filter of ['all', 'favorites', 'friends', 'groups', 'pages']) {
+    const url = buildFeedUrl('https://web.facebook.com/', filter);
+    assert.equal(url, `https://web.facebook.com/?filter=${filter}&sk=h_chr`);
+    assert.equal(isFolioFeedUrl(url), true);
+    assert.equal(getFeedFilterFromUrl(url), filter);
+  }
+  assert.equal(
+    buildFeedUrl('https://www.facebook.com/', 'invalid'),
+    'https://www.facebook.com/?filter=all&sk=h_chr',
+  );
+  assert.equal(isFolioFeedUrl('https://www.facebook.com/'), false);
 });

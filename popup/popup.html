@@ -29,7 +29,7 @@
             </span>
             <span class="row-copy">
               <span class="toggle-label">Active</span>
-              <span class="toggle-hint">When off, click the owl button to open</span>
+              <span class="toggle-hint">Switch between Folio and regular Facebook</span>
             </span>
           </span>
           <span class="switch switch-sm">
@@ -45,7 +45,7 @@
             </span>
             <span class="row-copy">
               <span class="toggle-label">Hide seen posts</span>
-              <span class="toggle-hint">H to toggle · U to keep unseen</span>
+              <span class="toggle-hint">Skip posts you read on earlier visits</span>
             </span>
           </span>
           <span class="switch switch-sm">
@@ -53,6 +53,83 @@
             <span class="switch-track"></span>
           </span>
         </label>
+
+        <button id="toggle-feed-btn" class="row-btn" type="button" aria-expanded="false">
+          <span class="row-left">
+            <span class="row-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            </span>
+            <span class="row-copy">
+              <span class="toggle-label">Feed</span>
+            </span>
+          </span>
+          <span class="row-right">
+            <span id="feed-value" class="row-value">All</span>
+            <span class="row-chevron" aria-hidden="true">&#8250;</span>
+          </span>
+        </button>
+
+        <div id="feed-panel" class="feed-panel" role="radiogroup" aria-label="Feed source" hidden>
+          <button class="feed-option" type="button" role="radio" aria-checked="true" data-feed="all">
+            <span class="row-left">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+              </span>
+              <span class="feed-option-label">All</span>
+            </span>
+            <span class="feed-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>
+            </span>
+          </button>
+
+          <button class="feed-option" type="button" role="radio" aria-checked="false" data-feed="favorites">
+            <span class="row-left">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><polygon points="12 4 14.5 9.2 20 10 16 14 17 19.6 12 16.9 7 19.6 8 14 4 10 9.5 9.2 12 4"/></svg>
+              </span>
+              <span class="feed-option-label">Favorites</span>
+            </span>
+            <span class="feed-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>
+            </span>
+          </button>
+
+          <button class="feed-option" type="button" role="radio" aria-checked="false" data-feed="friends">
+            <span class="row-left">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3 2.7-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="16.5" cy="9.5" r="2.3"/><path d="M16 14.4c2.1.2 3.8 1.7 4.4 4.1"/></svg>
+              </span>
+              <span class="feed-option-label">Friends</span>
+            </span>
+            <span class="feed-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>
+            </span>
+          </button>
+
+          <button class="feed-option" type="button" role="radio" aria-checked="false" data-feed="groups">
+            <span class="row-left">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="9.2" r="2.2"/><path d="M7.5 16.6c.8-2 2.4-3.1 4.5-3.1s3.7 1.1 4.5 3.1"/></svg>
+              </span>
+              <span class="feed-option-label">Groups</span>
+            </span>
+            <span class="feed-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>
+            </span>
+          </button>
+
+          <button class="feed-option" type="button" role="radio" aria-checked="false" data-feed="pages">
+            <span class="row-left">
+              <span class="row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 20V5"/><path d="M6 5h10.5l-1.8 4.2L16.5 13.5H6"/></svg>
+              </span>
+              <span class="feed-option-label">Pages</span>
+            </span>
+            <span class="feed-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>
+            </span>
+          </button>
+        </div>
 
         <button id="toggle-help-btn" class="row-btn" type="button" aria-expanded="false">
           <span class="row-left">
@@ -71,9 +148,9 @@
             A calmer, one-post-at-a-time reader for Facebook.
           </p>
           <ul class="help-list">
-            <li><strong>One page at a time:</strong> Replaces endless scroll with a focused single-post view of your friends’ updates.</li>
-            <li><strong>Local seen tracking:</strong> Skips posts seen in earlier visits while keeping this visit navigable with Back/Forward.</li>
-            <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can step away cleanly.</li>
+            <li><strong>One post at a time:</strong> Replaces endless scroll with a focused view of your chosen feed.</li>
+            <li><strong>Local seen tracking:</strong> Skips posts from earlier visits while keeping this visit navigable with Back and Forward.</li>
+            <li><strong>Mindful finish:</strong> Ends each batch cleanly so you can close the tab or check for more.</li>
           </ul>
           <div class="help-keys">
             <span><kbd>→</kbd>/<kbd>Space</kbd> Next</span>

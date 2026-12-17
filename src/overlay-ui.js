@@ -56,6 +56,14 @@ function createOverlayUi(handlers) {
   let resetArmTimer = null;
   let lastSeenCount = 0;
 
+  function formatClearLabel(count, armed) {
+    if (count === 0) return 'Clear seen posts';
+    const noun = count === 1 ? 'post' : 'posts';
+    return armed
+      ? `Click again to clear ${count} seen ${noun}. Cannot be undone.`
+      : `Clear ${count} seen ${noun}. Cannot be undone.`;
+  }
+
   function disarmReset() {
     if (resetArmTimer !== null) {
       window.clearTimeout(resetArmTimer);
@@ -66,10 +74,7 @@ function createOverlayUi(handlers) {
     const resetBtn = barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
     if (resetBtn) {
       resetBtn.classList.remove('fbfo-btn-danger-armed');
-      const label =
-        lastSeenCount > 0
-          ? `Reset seen posts (${lastSeenCount})`
-          : 'Reset seen posts';
+      const label = formatClearLabel(lastSeenCount, false);
       setAttrIfChanged(resetBtn, 'title', label);
       setAttrIfChanged(resetBtn, 'aria-label', label);
     }
@@ -83,7 +88,7 @@ function createOverlayUi(handlers) {
         barEl && barEl.querySelector('[data-fbfo-action="reset-seen"]');
       if (resetBtn) {
         resetBtn.classList.add('fbfo-btn-danger-armed');
-        const label = `Click again to clear all ${lastSeenCount} seen posts`;
+        const label = formatClearLabel(lastSeenCount, true);
         setAttrIfChanged(resetBtn, 'title', label);
         setAttrIfChanged(resetBtn, 'aria-label', label);
       }
@@ -109,15 +114,15 @@ function createOverlayUi(handlers) {
         '    </span>',
         '    <span class="fbfo-seen-dot" data-fbfo-seen-badge="true" data-fbfo-seen="false" title="Unseen"></span>',
         '  </span>',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" title="Keep post unseen (U)" aria-label="Keep post unseen (U)">${ICONS.bookmark}</button>`,
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="keep-unseen" title="Keep this post unseen. Shortcut: U" aria-label="Keep this post unseen. Shortcut: U">${ICONS.bookmark}</button>`,
         '</div>',
         '<div class="fbfo-bar-section">',
-        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" title="Hiding seen posts — click or press H to show all" aria-label="Hiding seen posts — click or press H to show all">${ICONS.eyeOff}</button>`,
-        `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" title="Reset seen posts" aria-label="Reset seen posts">${ICONS.reset}</button>`,
+        `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-hide-seen" title="Hiding seen posts. Click or press H to show all" aria-label="Hiding seen posts. Click or press H to show all">${ICONS.eyeOff}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-danger" data-fbfo-action="reset-seen" title="Clear seen posts" aria-label="Clear seen posts">${ICONS.reset}</button>`,
         '</div>',
         '<div class="fbfo-bar-section fbfo-bar-section-last">',
         `  <button type="button" class="fbfo-btn" data-fbfo-action="toggle-help" title="About Folio &amp; shortcuts" aria-label="About Folio and shortcuts">${ICONS.help}</button>`,
-        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" title="Exit Folio — normal Facebook (F)" aria-label="Exit Folio — normal Facebook (F)">${ICONS.power}</button>`,
+        `  <button type="button" class="fbfo-btn fbfo-btn-power" data-fbfo-action="toggle-mode" title="Exit Folio and return to Facebook Home. Shortcut: F" aria-label="Exit Folio and return to Facebook Home. Shortcut: F">${ICONS.power}</button>`,
         '</div>',
       ].join('');
 
@@ -177,9 +182,9 @@ function createOverlayUi(handlers) {
         '    <button type="button" class="fbfo-help-close" data-fbfo-help-close="true" aria-label="Close help">&times;</button>',
         '  </div>',
         '  <ul class="fbfo-help-list">',
-        '    <li><strong>One page at a time:</strong> Replaces endless scroll with a focused single-post view of your friends\u2019 updates.</li>',
-        '    <li><strong>Local seen tracking:</strong> Remembers viewed posts on your device so future visits skip them; posts seen this visit stay navigable with Back and Forward.</li>',
-        '    <li><strong>Mindful finish:</strong> Ends each batch with an All caught up card so you can close the tab or load more intentionally.</li>',
+        '    <li><strong>One post at a time:</strong> Replaces endless scroll with a focused view of your chosen feed.</li>',
+        '    <li><strong>Local seen tracking:</strong> Remembers viewed posts on your device so future visits skip them. Posts from this visit stay navigable with Back and Forward.</li>',
+        '    <li><strong>Mindful finish:</strong> Ends each batch cleanly so you can close the tab or check for more.</li>',
         '  </ul>',
         '  <p class="fbfo-help-section-title">Keyboard shortcuts</p>',
         '  <div class="fbfo-help-keys">',
@@ -249,8 +254,8 @@ function createOverlayUi(handlers) {
         hideSeenBtn.setAttribute('data-fbfo-icon', iconKey);
       }
       const label = vm.hideSeenPosts
-        ? 'Hiding seen posts — click or press H to show all'
-        : 'Showing seen posts — click or press H to hide seen';
+        ? 'Hiding seen posts. Click or press H to show all'
+        : 'Showing all posts. Click or press H to hide seen';
       setAttrIfChanged(hideSeenBtn, 'title', label);
       setAttrIfChanged(hideSeenBtn, 'aria-label', label);
     }
@@ -261,8 +266,7 @@ function createOverlayUi(handlers) {
         disarmReset();
       }
       if (!resetArmed) {
-        const label =
-          vm.seenCount > 0 ? `Reset seen posts (${vm.seenCount})` : 'Reset seen posts';
+        const label = formatClearLabel(vm.seenCount, false);
         setAttrIfChanged(resetSeenBtn, 'title', label);
         setAttrIfChanged(resetSeenBtn, 'aria-label', label);
       }
@@ -270,7 +274,7 @@ function createOverlayUi(handlers) {
     }
 
     if (modeBtn) {
-      const label = 'Exit Folio — normal Facebook (F)';
+      const label = 'Exit Folio and return to Facebook Home. Shortcut: F';
       setAttrIfChanged(modeBtn, 'title', label);
       setAttrIfChanged(modeBtn, 'aria-label', label);
     }
@@ -281,8 +285,8 @@ function createOverlayUi(handlers) {
       keepUnseenBtn.disabled = !vm.activeHasId;
       keepUnseenBtn.classList.toggle('fbfo-btn-active', vm.isKeptUnseen);
       const label = vm.isKeptUnseen
-        ? 'Keeping unseen — click or press U to undo'
-        : 'Keep post unseen (U)';
+        ? 'Keeping unseen. Click or press U to undo'
+        : 'Keep this post unseen. Shortcut: U';
       setAttrIfChanged(keepUnseenBtn, 'title', label);
       setAttrIfChanged(keepUnseenBtn, 'aria-label', label);
     }
@@ -328,7 +332,7 @@ function createOverlayUi(handlers) {
   /**
    * Shows or hides the mindful end-of-batch / loading / unloaded-post status card.
    * @param {boolean} show
-   * @param {{ checking?: boolean, loading?: boolean, unloadedPost?: boolean, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }} options
+   * @param {{ checking?: boolean, loading?: boolean, unloadedPost?: boolean, feedLabel?: string, postUrl?: string | null, title?: string, subtitle?: string, hint?: string }} options
    */
   function syncEndCard(show, options) {
     if (!show) {
@@ -351,6 +355,7 @@ function createOverlayUi(handlers) {
         iconUrl
           ? `  <img class="fbfo-end-icon" src="${iconUrl}" alt="" width="56" height="56" />`
           : '',
+        '  <div class="fbfo-end-feed" data-fbfo-end-feed="true" hidden></div>',
         '  <div class="fbfo-spinner" data-fbfo-end-spinner="true" hidden></div>',
         '  <h2 class="fbfo-end-title" data-fbfo-end-title="true">You\u2019re all caught up</h2>',
         '  <p class="fbfo-end-subtitle" data-fbfo-end-subtitle="true"></p>',
@@ -381,6 +386,7 @@ function createOverlayUi(handlers) {
     }
 
     const cardEl = endCardEl.querySelector('.fbfo-end-card');
+    const feedEl = endCardEl.querySelector('[data-fbfo-end-feed]');
     const spinnerEl = endCardEl.querySelector('[data-fbfo-end-spinner]');
     const titleEl = endCardEl.querySelector('[data-fbfo-end-title]');
     const subtitleEl = endCardEl.querySelector('[data-fbfo-end-subtitle]');
@@ -396,6 +402,11 @@ function createOverlayUi(handlers) {
     if (cardEl) {
       cardEl.classList.toggle('fbfo-end-card--busy', isBusy);
       cardEl.classList.toggle('fbfo-end-card--muted', isUnloaded);
+    }
+    if (feedEl) {
+      const feedLabel = options.feedLabel || '';
+      setTextIfChanged(feedEl, feedLabel);
+      feedEl.hidden = !feedLabel;
     }
     if (spinnerEl) {
       spinnerEl.hidden = !isBusy;

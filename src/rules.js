@@ -9,6 +9,8 @@ const FACEBOOK_HOSTS = new Set(['www.facebook.com', 'web.facebook.com']);
 
 const FRIENDS_FILTER_PARAM = 'filter';
 const FRIENDS_FILTER_VALUE = 'friends';
+const FEED_FILTERS = ['all', 'favorites', 'friends', 'groups', 'pages'];
+const DEFAULT_FEED_FILTER = 'all';
 const FRIENDS_SORT_PARAM = 'sk';
 const FRIENDS_SORT_VALUE = 'h_chr';
 
@@ -22,6 +24,7 @@ const STORAGE_KEYS = {
   REDIRECT_TO_FRIENDS: 'redirectToFriends',
   SINGLE_POST_MODE: 'singlePostMode',
   HIDE_SEEN_POSTS: 'hideSeenPosts',
+  FEED_FILTER: 'feedFilter',
 };
 
 const LOCAL_STORAGE_KEYS = {
@@ -33,6 +36,7 @@ const DEFAULT_SETTINGS = {
   [STORAGE_KEYS.REDIRECT_TO_FRIENDS]: true,
   [STORAGE_KEYS.SINGLE_POST_MODE]: true,
   [STORAGE_KEYS.HIDE_SEEN_POSTS]: true,
+  [STORAGE_KEYS.FEED_FILTER]: DEFAULT_FEED_FILTER,
 };
 
 const MAX_SEEN_POSTS = 10000;
@@ -63,6 +67,8 @@ const RULES = {
   FACEBOOK_HOSTS,
   FRIENDS_FILTER_PARAM,
   FRIENDS_FILTER_VALUE,
+  FEED_FILTERS,
+  DEFAULT_FEED_FILTER,
   FRIENDS_SORT_PARAM,
   FRIENDS_SORT_VALUE,
   HOME_PATHS,
