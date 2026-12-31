@@ -9,9 +9,12 @@ const {
   findNextEligibleIndex,
   findPrevEligibleIndex,
   findNearestEligibleIndex,
+  findIncomingPostIndex,
+  countUnreadEligible,
   findSavedPostIndex,
   findCardSections,
   findBodySplit,
+  createSinglePostController,
 } = require('../src/single-post-view');
 
 function node(tag, attrs = {}, parentNode = null) {
@@ -459,4 +462,441 @@ test('findSavedPostIndex restores matching eligible post across multi-ID candida
   assert.equal(findSavedPostIndex(entries, ['photo:555']), 2);
   assert.equal(findSavedPostIndex(entries, ['reel:999']), -1);
   assert.equal(findSavedPostIndex(entries, ['fp:missing:0000']), -1);
+});
+
+test('findIncomingPostIndex finds first eligible post not viewed this session after activeIdx', () => {
+  const entries = [
+    { eligible: true, viewedThisSession: true },
+    { eligible: false, viewedThisSession: false },
+    { eligible: true, viewedThisSession: true },
+    { eligible: true, viewedThisSession: false },
+  ];
+
+  assert.equal(findIncomingPostIndex(entries, 0), 3);
+  assert.equal(findIncomingPostIndex(entries, 3), -1);
+  assert.equal(findIncomingPostIndex(entries, -1), 3);
+
+  const noneLeft = [
+    { eligible: true, viewedThisSession: true },
+    { eligible: false, viewedThisSession: false },
+  ];
+  assert.equal(findIncomingPostIndex(noneLeft, -1), -1);
+});
+
+test('countUnreadEligible counts only eligible posts not yet seen or viewed this session', () => {
+  const activeEl = { id: 'active' };
+  const entries = [
+    { el: activeEl, eligible: true, seen: false, viewedThisSession: false },
+    { el: { id: '2' }, eligible: true, seen: true, viewedThisSession: true },
+    { el: { id: '3' }, eligible: true, seen: false, viewedThisSession: true },
+    { el: { id: '4' }, eligible: false, seen: true, viewedThisSession: false },
+    { el: { id: '5' }, eligible: true, seen: false, viewedThisSession: false },
+  ];
+
+  assert.equal(countUnreadEligible(entries), 2);
+  assert.equal(countUnreadEligible(entries, activeEl), 1);
+  assert.equal(countUnreadEligible([]), 0);
+});
+
+function createFakeEl(tagName = 'div', attrs = {}) {
+  const attrMap = new Map(Object.entries(attrs));
+  const classSet = new Set();
+  const children = [];
+  const subEls = new Map();
+
+  function parseHtmlHooks(html) {
+    subEls.clear();
+    const re = /data-fbfo-([a-z-]+)="([^"]+)"/g;
+    let m = re.exec(html);
+    while (m) {
+      const key = `[data-fbfo-${m[1]}="${m[2]}"]`;
+      const bareKey = `[data-fbfo-${m[1]}]`;
+      if (!subEls.has(key)) subEls.set(key, createFakeEl('span'));
+      if (!subEls.has(bareKey)) subEls.set(bareKey, subEls.get(key));
+      m = re.exec(html);
+    }
+    const clsRe = /class="[^"]*\b(fbfo-end-card)\b[^"]*"/;
+    const clsMatch = clsRe.exec(html);
+    if (clsMatch) subEls.set('.fbfo-end-card', createFakeEl('div'));
+  }
+
+  let innerHtml = '';
+  const el = {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    textContent: '',
+    innerText: '',
+    hidden: false,
+    disabled: false,
+    isConnected: false,
+    parentNode: null,
+    parentElement: null,
+    children,
+    classList: {
+      add(c) {
+        classSet.add(c);
+      },
+      remove(c) {
+        classSet.delete(c);
+      },
+      toggle(c, force) {
+        const on = force === undefined ? !classSet.has(c) : Boolean(force);
+        if (on) classSet.add(c);
+        else classSet.delete(c);
+        return on;
+      },
+      contains(c) {
+        return classSet.has(c);
+      },
+    },
+    get innerHTML() {
+      return innerHtml;
+    },
+    set innerHTML(val) {
+      innerHtml = String(val || '');
+      parseHtmlHooks(innerHtml);
+    },
+    getAttribute(name) {
+      return attrMap.has(name) ? attrMap.get(name) : null;
+    },
+    setAttribute(name, value) {
+      attrMap.set(name, String(value));
+    },
+    hasAttribute(name) {
+      return attrMap.has(name);
+    },
+    removeAttribute(name) {
+      attrMap.delete(name);
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    appendChild(child) {
+      child.parentNode = el;
+      child.parentElement = el;
+      child.isConnected = true;
+      children.push(child);
+      return child;
+    },
+    insertBefore(child) {
+      return el.appendChild(child);
+    },
+    remove() {
+      el.isConnected = false;
+      const idx = el.parentNode ? el.parentNode.children.indexOf(el) : -1;
+      if (idx !== -1) el.parentNode.children.splice(idx, 1);
+      el.parentNode = null;
+      el.parentElement = null;
+    },
+    closest() {
+      return null;
+    },
+    contains(other) {
+      return other === el;
+    },
+    getBoundingClientRect() {
+      return { width: 400, height: 300 };
+    },
+    querySelector(sel) {
+      if (subEls.has(sel)) return subEls.get(sel);
+      if (sel === '[data-ad-rendering-role="story_message"]') return el._storyMsg || null;
+      if (sel === '[data-ad-rendering-role="profile_name"]') return el._profile || null;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === 'a[href]') return el._links || [];
+      if (sel === '[data-ad-rendering-role="story_message"]') {
+        return el._storyMsg ? [el._storyMsg] : [];
+      }
+      if (sel === 'img, video, iframe, canvas') return el._media || [];
+      if (sel === '[data-ad-rendering-role], a[href], span[dir="auto"]') {
+        return el._content || [];
+      }
+      return [];
+    },
+  };
+  return el;
+}
+
+function makeFakePost(id) {
+  const link = createFakeEl('a', { href: `https://www.facebook.com/alex/posts/${id}` });
+  link.textContent = 'Post text content';
+  link.getBoundingClientRect = () => ({ width: 200, height: 24 });
+  const msg = createFakeEl('div', { 'data-ad-rendering-role': 'story_message' });
+  msg.textContent = `Unique post body for ${id} so fingerprint stays distinct`;
+  const post = createFakeEl('div', { 'data-focus': 'feed_story' });
+  post.textContent = msg.textContent;
+  post.innerText = msg.textContent;
+  post._links = [link];
+  post._storyMsg = msg;
+  post._content = [link];
+  return post;
+}
+
+function withControllerEnv(fn) {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevEvent = globalThis.Event;
+
+  let nextTimerId = 1;
+  const timers = new Map();
+  let scrollCount = 0;
+
+  const docEl = createFakeEl('html');
+  const body = createFakeEl('body');
+  const storage = new Map();
+
+  globalThis.Event = class FakeEvent {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    setTimeout(cb, ms) {
+      const id = nextTimerId;
+      nextTimerId += 1;
+      timers.set(id, { cb, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+    scrollTo() {
+      scrollCount += 1;
+    },
+    dispatchEvent() {},
+    addEventListener() {},
+    removeEventListener() {},
+    getComputedStyle() {
+      return { display: 'block', visibility: 'visible', opacity: '1' };
+    },
+    requestAnimationFrame(cb) {
+      cb();
+    },
+  };
+  globalThis.document = {
+    documentElement: docEl,
+    body,
+    createElement: (tag) => createFakeEl(tag),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+
+  function flushTimers() {
+    const entries = Array.from(timers.entries());
+    timers.clear();
+    for (const [, t] of entries) {
+      t.cb();
+    }
+  }
+
+  function findBar() {
+    return body.children.find((c) => c.id === 'fbfo-pager-bar') || null;
+  }
+
+  function findEndCard() {
+    return body.children.find((c) => c.id === 'fbfo-empty-notice') || null;
+  }
+
+  try {
+    fn({
+      flushTimers,
+      findBar,
+      findEndCard,
+      getTimerCount: () => timers.size,
+      getScrollCount: () => scrollCount,
+    });
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.Event = prevEvent;
+  }
+}
+
+test('goNext triggers check-for-more on the end card and ignores duplicate presses while checking', () => {
+  withControllerEnv(({ flushTimers, findEndCard, getScrollCount }) => {
+    const post1 = makeFakePost('101');
+    let posts = [post1];
+    const marked = [];
+
+    const controller = createSinglePostController({
+      getPosts: () => posts,
+      onMarkSeen: (ids) => marked.push(...ids),
+      onUnmarkSeen: () => {},
+      onToggleSinglePost: () => {},
+      onToggleHideSeen: () => {},
+      onResetSeen: () => {},
+      onCloseTab: () => {},
+    });
+
+    try {
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap: {} });
+      assert.equal(marked.length, 0);
+
+      // Depart post 1 -> auto check on end card
+      controller.goNext();
+      assert.ok(findEndCard());
+      assert.equal(
+        findEndCard().querySelector('[data-fbfo-end-title]').textContent,
+        'Checking for more posts\u2026',
+      );
+      const scrollsWhileAutoChecking = getScrollCount();
+
+      // Duplicate press while pendingAdvance is true is ignored
+      controller.goNext();
+      assert.equal(getScrollCount(), scrollsWhileAutoChecking);
+
+      // Auto check times out -> caught up card
+      flushTimers();
+      assert.equal(
+        findEndCard().querySelector('[data-fbfo-end-title]').textContent,
+        'You\u2019re all caught up',
+      );
+
+      // Pressing Next on the end card manually triggers "Check for more posts"
+      controller.goNext();
+      assert.equal(
+        findEndCard().querySelector('[data-fbfo-end-title]').textContent,
+        'Checking for more posts\u2026',
+      );
+
+      // Manual check times out -> "No more posts"
+      flushTimers();
+      assert.equal(
+        findEndCard().querySelector('[data-fbfo-end-title]').textContent,
+        'No more posts',
+      );
+    } finally {
+      controller.destroy();
+    }
+  });
+});
+
+test('controller marks a post seen only when departing it, not on render or blocked goPrev', () => {
+  withControllerEnv(() => {
+    const post1 = makeFakePost('201');
+    const post2 = makeFakePost('202');
+    const posts = [post1, post2];
+    const marked = [];
+
+    const controller = createSinglePostController({
+      getPosts: () => posts,
+      onMarkSeen: (ids) => marked.push(ids),
+      onUnmarkSeen: () => {},
+      onToggleSinglePost: () => {},
+      onToggleHideSeen: () => {},
+      onResetSeen: () => {},
+      onCloseTab: () => {},
+    });
+
+    try {
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap: {} });
+      assert.equal(marked.length, 0);
+
+      // Pressing Prev on post #1 must not mark post #1 as seen
+      controller.goPrev();
+      assert.equal(marked.length, 0);
+
+      // Departing post #1 marks only post #1 as seen
+      controller.goNext();
+      assert.equal(marked.length, 1);
+      assert.equal(marked[0][0], 'post:alex/201');
+      assert.equal(post2.getAttribute('data-fbfo-active-post'), 'true');
+    } finally {
+      controller.destroy();
+    }
+  });
+});
+
+test('newly arrived posts exit the end card automatically even after load-more timed out', () => {
+  withControllerEnv(({ flushTimers, findEndCard }) => {
+    const post1 = makeFakePost('301');
+    let posts = [post1];
+    let seenMap = {};
+
+    const controller = createSinglePostController({
+      getPosts: () => posts,
+      onMarkSeen: (ids) => {
+        for (const id of ids) seenMap = { ...seenMap, [id]: 1 };
+      },
+      onUnmarkSeen: () => {},
+      onToggleSinglePost: () => {},
+      onToggleHideSeen: () => {},
+      onResetSeen: () => {},
+      onCloseTab: () => {},
+    });
+
+    try {
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap });
+      controller.goNext();
+      flushTimers();
+      assert.ok(findEndCard());
+
+      const post2 = makeFakePost('302');
+      posts = [post1, post2];
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap });
+
+      assert.equal(findEndCard(), null);
+      assert.equal(post2.getAttribute('data-fbfo-active-post'), 'true');
+    } finally {
+      controller.destroy();
+    }
+  });
+});
+
+test('counter sets data-fbfo-has-unread accurately while reading, reviewing, and caught up', () => {
+  withControllerEnv(({ flushTimers, findBar }) => {
+    const post1 = makeFakePost('401');
+    const post2 = makeFakePost('402');
+    let posts = [post1, post2];
+    let seenMap = {};
+
+    const controller = createSinglePostController({
+      getPosts: () => posts,
+      onMarkSeen: (ids) => {
+        for (const id of ids) seenMap = { ...seenMap, [id]: 1 };
+      },
+      onUnmarkSeen: () => {},
+      onToggleSinglePost: () => {},
+      onToggleHideSeen: () => {},
+      onResetSeen: () => {},
+      onCloseTab: () => {},
+    });
+
+    try {
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap });
+      const counter = findBar().querySelector('[data-fbfo-counter]');
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'true');
+      assert.match(counter.getAttribute('data-fbfo-tooltip'), /1 more unread/);
+
+      controller.goNext();
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'false');
+      assert.equal(counter.getAttribute('data-fbfo-tooltip'), '2 of 2');
+
+      // A 3rd post arrives while reading post 2 -> highlights again
+      const post3 = makeFakePost('403');
+      posts = [post1, post2, post3];
+      controller.sync(posts, { singlePostMode: true, hideSeenPosts: true, seenMap });
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'true');
+      assert.match(counter.getAttribute('data-fbfo-tooltip'), /1 more unread/);
+
+      controller.goNext();
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'false');
+      assert.equal(counter.getAttribute('data-fbfo-tooltip'), '3 of 3');
+
+      controller.goNext();
+      flushTimers();
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'false');
+
+      // Step back to review already-read post -> still no unread posts
+      controller.goPrev();
+      assert.equal(counter.getAttribute('data-fbfo-has-unread'), 'false');
+    } finally {
+      controller.destroy();
+    }
+  });
 });

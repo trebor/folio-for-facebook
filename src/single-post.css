@@ -435,6 +435,7 @@ div[id^="mount_0_0"] > div > div > div {
   font-size: 11px;
   font-weight: 700;
   color: var(--primary-text, #1c1e21);
+  transition: color 0.15s ease;
 }
 
 .fbfo-counter-sep {
@@ -447,6 +448,12 @@ div[id^="mount_0_0"] > div > div > div {
   font-size: 10px;
   font-weight: 500;
   color: var(--secondary-text, #65676b);
+  transition: color 0.15s ease;
+}
+
+.fbfo-counter[data-fbfo-has-unread="true"] .fbfo-counter-tot {
+  color: #e25b3d;
+  font-weight: 700;
 }
 
 .fbfo-seen-dot {

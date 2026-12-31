@@ -254,6 +254,7 @@ function createOverlayUi(handlers) {
    *   pendingAdvance: boolean,
    *   activePos: number,
    *   totalEligible: number,
+   *   unreadCount?: number,
    *   activeIsSeen: boolean,
    *   activeHasId: boolean,
    *   isKeptUnseen: boolean,
@@ -329,6 +330,13 @@ function createOverlayUi(handlers) {
     }
 
     if (counterEl && counterCurEl && counterTotEl) {
+      const unreadCount = Number(vm.unreadCount) || 0;
+      const hasUnread = unreadCount > 0;
+      setAttrIfChanged(
+        counterEl,
+        'data-fbfo-has-unread',
+        hasUnread ? 'true' : 'false',
+      );
       if (vm.pendingAdvance) {
         setTextIfChanged(counterCurEl, '...');
         setTextIfChanged(counterTotEl, String(vm.totalEligible));
@@ -342,7 +350,12 @@ function createOverlayUi(handlers) {
         const tot = String(vm.totalEligible);
         setTextIfChanged(counterCurEl, cur);
         setTextIfChanged(counterTotEl, tot);
-        setTooltip(counterEl, `${cur} of ${tot}`);
+        setTooltip(
+          counterEl,
+          hasUnread
+            ? `${cur} of ${tot} \u00b7 ${unreadCount} more unread`
+            : `${cur} of ${tot}`,
+        );
       } else {
         setTextIfChanged(counterCurEl, '0');
         setTextIfChanged(counterTotEl, '0');

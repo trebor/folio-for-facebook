@@ -195,6 +195,45 @@ function findNearestEligibleIndex(items, preferredIndex) {
   return -1;
 }
 
+/**
+ * Finds the first eligible post not yet viewed this session, strictly after
+ * `activeIdx` when valid or starting at index 0 when `activeIdx === -1`.
+ * @param {Array<{ eligible: boolean, viewedThisSession?: boolean }>} items
+ * @param {number} activeIdx
+ * @returns {number}
+ */
+function findIncomingPostIndex(items, activeIdx) {
+  const start = activeIdx !== -1 ? Math.max(0, activeIdx + 1) : 0;
+  for (let i = start; i < items.length; i += 1) {
+    if (items[i].eligible && !items[i].viewedThisSession) return i;
+  }
+  return -1;
+}
+
+/**
+ * Counts eligible posts that are neither previously seen nor viewed this session,
+ * optionally excluding the currently displayed post.
+ * @param {Array<{ el?: Element, eligible: boolean, seen?: boolean, viewedThisSession?: boolean }>} entries
+ * @param {Element | null} [excludeEl]
+ * @returns {number}
+ */
+function countUnreadEligible(entries, excludeEl = null) {
+  let count = 0;
+  for (let i = 0; i < entries.length; i += 1) {
+    const e = entries[i];
+    if (
+      e &&
+      e.eligible &&
+      (!excludeEl || e.el !== excludeEl) &&
+      !e.seen &&
+      !e.viewedThisSession
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function isNodeVisuallyVisible(el, minW, minH) {
   if (!el || typeof el.getBoundingClientRect !== 'function') return false;
   if (typeof el.closest === 'function' && el.closest('[data-visualcompletion="loading-state"]')) {
@@ -648,10 +687,7 @@ function createSinglePostController(callbacks) {
     refreshPostsFromDom();
     const entries = buildEntries(currentPosts);
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
-    const nextIdx =
-      currentIdx !== -1
-        ? findNextEligibleIndex(entries, currentIdx)
-        : findNearestEligibleIndex(entries, 0);
+    const nextIdx = findIncomingPostIndex(entries, currentIdx);
 
     if (nextIdx !== -1) {
       activePostEl = entries[nextIdx].el;
@@ -660,12 +696,16 @@ function createSinglePostController(callbacks) {
       loadMoreTimedOut = false;
       emptyCheckStreak = 0;
       clearLoadMoreTimer();
+      clearBootLoadTimer();
+      clearInitialCheckTimer();
+      initialCheckInProgress = false;
       render(currentPosts);
       scrollToActivePost();
       return;
     }
 
     clearLoadMoreTimer();
+    atEndCard = true;
     pendingAdvance = true;
     loadMoreTimedOut = false;
     render(currentPosts);
@@ -686,23 +726,19 @@ function createSinglePostController(callbacks) {
 
   function goNext() {
     if (!currentState.singlePostMode) return;
+    if (pendingAdvance || initialCheckInProgress) return;
     refreshPostsFromDom();
 
     const entries = buildEntries(currentPosts);
-    if (entries.length === 0) return;
+    const isBootLoading = entries.length === 0 && !initialSettled && !atEndCard;
+    if (isBootLoading) return;
 
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
-    if (atEndCard) {
-      const nextIdx = findNextEligibleIndex(entries, currentIdx);
-      if (nextIdx !== -1) {
-        activePostEl = entries[nextIdx].el;
-        atEndCard = false;
-        pendingAdvance = false;
-        loadMoreTimedOut = false;
-        clearLoadMoreTimer();
-        render(currentPosts);
-        scrollToActivePost();
-      }
+    const allLoadedSeen = currentIdx === -1 && entries.length > 0;
+    const isEmptySettled = entries.length === 0 && initialSettled;
+    if (atEndCard || allLoadedSeen || isEmptySettled) {
+      atEndCard = true;
+      loadMoreFromEndCard(false);
       return;
     }
 
@@ -742,6 +778,9 @@ function createSinglePostController(callbacks) {
     }
 
     const currentIdx = entries.findIndex((e) => e.el === activePostEl);
+    const prevIdx = findPrevEligibleIndex(entries, currentIdx);
+    if (prevIdx === -1) return;
+
     markActivePostSeen();
     pendingAdvance = false;
     loadMoreTimedOut = false;
@@ -749,9 +788,9 @@ function createSinglePostController(callbacks) {
     lastDirection = -1;
 
     const refreshedEntries = buildEntries(currentPosts);
-    const prevIdx = findPrevEligibleIndex(refreshedEntries, currentIdx);
-    if (prevIdx !== -1) {
-      activePostEl = refreshedEntries[prevIdx].el;
+    const resolvedPrevIdx = findPrevEligibleIndex(refreshedEntries, currentIdx);
+    if (resolvedPrevIdx !== -1) {
+      activePostEl = refreshedEntries[resolvedPrevIdx].el;
       render(currentPosts);
       scrollToActivePost();
     }
@@ -841,6 +880,7 @@ function createSinglePostController(callbacks) {
         pendingAdvance: false,
         activePos: -1,
         totalEligible: 0,
+        unreadCount: 0,
         activeIsSeen: false,
         activeHasId: false,
         isKeptUnseen: false,
@@ -874,28 +914,19 @@ function createSinglePostController(callbacks) {
       }
     }
 
-    if (pendingAdvance && activeIdx !== -1) {
-      const nextAfterPending = findNextEligibleIndex(entries, activeIdx);
-      if (nextAfterPending !== -1) {
-        activeIdx = nextAfterPending;
+    if (pendingAdvance || atEndCard) {
+      const incomingIdx = findIncomingPostIndex(entries, activeIdx);
+      if (incomingIdx !== -1) {
+        activeIdx = incomingIdx;
         activePostEl = entries[activeIdx].el;
         atEndCard = false;
         pendingAdvance = false;
         loadMoreTimedOut = false;
         emptyCheckStreak = 0;
         clearLoadMoreTimer();
-        scrollToActivePost();
-      }
-    } else if (pendingAdvance && activeIdx === -1) {
-      const firstNew = findNearestEligibleIndex(entries, 0);
-      if (firstNew !== -1) {
-        activeIdx = firstNew;
-        activePostEl = entries[activeIdx].el;
-        atEndCard = false;
-        pendingAdvance = false;
-        loadMoreTimedOut = false;
-        emptyCheckStreak = 0;
-        clearLoadMoreTimer();
+        clearBootLoadTimer();
+        clearInitialCheckTimer();
+        initialCheckInProgress = false;
         scrollToActivePost();
       }
     }
@@ -1011,6 +1042,10 @@ function createSinglePostController(callbacks) {
       canGoPrev: isOverlayCard ? activeIdx !== -1 : activeEligiblePos > 0,
       activePos: activeEligiblePos,
       totalEligible: eligibleEntries.length,
+      unreadCount: countUnreadEligible(
+        eligibleEntries,
+        showEndCard ? null : activePostEl,
+      ),
       activeIsSeen: showEndCard ? false : Boolean(activeEntry && activeEntry.seen),
       activeHasId: showEndCard ? false : Boolean(activePostId),
       isKeptUnseen: showEndCard ? false : isKeptUnseen,
@@ -1107,6 +1142,8 @@ const SINGLE_POST_VIEW = {
   findNextEligibleIndex,
   findPrevEligibleIndex,
   findNearestEligibleIndex,
+  findIncomingPostIndex,
+  countUnreadEligible,
   findSavedPostIndex,
   findCardSections: SPV_LAYOUT.findCardSections,
   findBodySplit: SPV_LAYOUT.findBodySplit,
